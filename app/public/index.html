@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOVA · Ruhafotó stúdió</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/favicon.png">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="/logo.jpg" class="logo" alt="KOVA">
+    <div><b>KOVA · Ruhafotó stúdió</b><small>ComfyUI · Qwen-Image-Edit 2511</small></div>
+  </div>
+  <button id="sysbar" class="sysbar" title="Részletes rendszerinfó"></button>
+  <div class="status">
+    <button id="chatBtn" class="pill chatpill" title="Segítő – kérdezz bármit">💬 Segítő</button>
+    <button id="modelsBtn" class="pill">Modellek…</button>
+    <button id="comfyBtn" class="pill">ComfyUI…</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===== Bal: képek ===== -->
+  <aside class="panel left">
+    <label class="newdrop" id="newDrop" title="Egy ruha 3–5 fotója egyszerre">
+      <input id="newDropInput" type="file" accept="image/*,.heic,.heif" multiple hidden>
+      <span class="nd-ic">👕</span>
+      <span><b>Új ruhadarab</b><br><small>Húzd ide egy ruha <b>3–5 fotóját</b> egyszerre, vagy kattints és jelöld ki őket (Ctrl+kattintás).<br>Sorrend: elöl, hátul, címke, hibák</small></span>
+    </label>
+    <div class="tabs" id="leftTabs"><button data-t="photos" class="on">Fotók</button><button data-t="items">Ruhadarabok <span id="itemCount"></span></button></div>
+    <div id="tabPhotos" class="tabpane">
+    <form id="pathForm" class="pathrow">
+      <input id="pathInput" placeholder="Mappa vagy kép elérési útja, pl. C:\Akos_uj\VINTED\NYERS" spellcheck="false">
+      <button class="btn" type="submit">Megnyit</button>
+    </form>
+    <div id="quick" class="chips"></div>
+    <div class="uprow">
+      <label class="btn ghost">Képek feltöltése<input id="fileInput" type="file" accept="image/*,.heic,.heif" multiple hidden></label>
+      <label class="btn ghost">Mappa feltöltése<input id="dirInput" type="file" webkitdirectory multiple hidden></label>
+    </div>
+    <div class="drophint">…vagy húzd ide a képeket / mappát</div>
+    <div id="crumb" class="crumb"></div>
+    <div id="folders" class="folders"></div>
+    <div class="seltools">
+      <span id="selCount">0 kijelölve</span>
+      <button class="link" id="selAll">Mind</button>
+      <button class="link" id="selNone">Semmi</button>
+    </div>
+    <button class="btn primary" id="newItem" disabled>➕ Ruhadarab a kijelöltekből</button>
+    <div class="muted small">Pipáld ki egy ruha fotóit sorrendben: <b>1.</b> elöl, <b>2.</b> hátul, <b>3.</b> címke/anyag, <b>4–5.</b> hibák. A szerepek később módosíthatók.</div>
+    <div id="grid" class="grid"></div>
+    </div>
+    <div id="tabItems" class="tabpane" hidden>
+      <div class="muted small">Egy ruhadarab = egy ruha 3–5 fotója. Kattints rá a szerkesztéshez.</div>
+      <div id="itemList" class="itemlist"></div>
+    </div>
+  </aside>
+
+  <!-- ===== Közép: kép, eredmények, sor ===== -->
+  <section class="center">
+    <div id="itemPanel" class="itempanel" hidden>
+      <div class="ihead">
+        <input id="itemName" class="iname" spellcheck="false">
+        <button class="btn ghost" id="itemAddSel" title="A bal oldalt kijelölt fotók hozzáadása">+ Kijelölt fotók</button>
+        <button class="btn ghost" id="itemClose">Egyedi kép mód</button>
+        <button class="x" id="itemDelete" title="Ruhadarab törlése">🗑</button>
+      </div>
+      <div id="itemPhotos" class="iphotos"></div>
+      <div class="ihead2"><b>Képsor</b> <span class="muted small" id="planInfo"></span><span class="spacer"></span><select id="itemJobSel"></select></div>
+      <div id="planTiles" class="tiles"></div>
+    </div>
+    <div class="viewer-head">
+      <div id="activeName" class="aname">Válassz ki egy képet bal oldalt</div>
+      <button class="btn ghost small" id="toResults" hidden>⬇ Eredmények</button>
+      <div class="seg" id="viewMode">
+        <button data-m="orig">Eredeti</button>
+        <button data-m="compare" class="on">Összehasonlítás</button>
+        <button data-m="result">Eredmény</button>
+      </div>
+    </div>
+    <div id="viewer" class="viewer">
+      <div class="empty">Húzz ide képeket, vagy nyiss meg egy mappát.<br><small>HEIC (iPhone), JPG, PNG, WEBP</small></div>
+    </div>
+    <div id="resActions" class="resactions"></div>
+    <section id="resBox" class="resbox">
+      <div class="results-head">
+        <b>Eredmények ehhez a képhez</b>
+        <span id="resInfo" class="muted"></span>
+        <div class="seg small" id="resFilter">
+          <button data-f="all" class="on">Mind</button><button data-f="final">Végleges</button><button data-f="test">Teszt</button><button data-f="item">Ruhadarab</button>
+        </div>
+        <select id="resSort" title="Rendezés"><option value="type">Típus szerint</option><option value="new">Legújabb elöl</option><option value="old">Legrégebbi elöl</option><option value="view">Nézet szerint</option></select>
+      </div>
+      <div class="selbar" id="resSelBar">
+        <span class="muted small" id="resSelInfo">Jelölj ki képeket a sarokban lévő ☐-val (vagy Ctrl/Shift + kattintás)</span>
+        <button class="link" id="resSelAll">Mind kijelölése</button>
+        <button class="link" id="resSelNone" hidden>Kijelölés megszüntetése</button>
+        <span class="spacer"></span>
+        <button class="btn save" id="resSave" disabled>💾 Kijelöltek mentése</button>
+        <button class="btn danger" id="resDel" disabled>🗑 Kijelöltek törlése</button>
+      </div>
+      <div id="results" class="results"></div>
+    </section>
+    <div class="queue-head">
+      <b>Feladatsor</b>
+      <span id="queueInfo" class="muted"></span>
+      <button class="link" id="clearDone">Befejezettek törlése</button>
+    </div>
+    <div id="queue" class="queue"></div>
+  </section>
+
+  <!-- ===== Jobb: beállítások ===== -->
+  <aside class="panel right">
+    <div class="ptitle">Beállítások</div>
+    <div class="preview-wrap">
+      <div id="preview" class="preview"></div>
+      <div>
+        <div class="muted small">Így fog kinézni (vázlat)</div>
+        <div id="previewText" class="ptext"></div>
+      </div>
+    </div>
+    <div id="groups"></div>
+
+    <div class="group" id="itemOpts" hidden>
+      <div class="gtitle">Ruhadarab képsor</div>
+      <label class="radio"><input type="checkbox" id="fabricRef"> Anyagminta a címke/anyag fotóról <span class="muted">(csak mintás/kötött anyagnál ajánlott – a közeli fotó gyűrődéseit is átveheti, lassabb)</span></label>
+      <label class="radio"><input type="checkbox" id="includeOriginals"> Az eredeti (AI nélkül javított) elöl- és hátulfotó is kerüljön a képsorba <span class="muted">(Vinted: legyen valódi fotó is)</span></label>
+    </div>
+
+    <div class="group">
+      <div class="gtitle" id="viewsTitle">Nézetek <span class="muted small">– mint egy webshopban</span></div>
+      <div id="views" class="cards views"></div>
+      <div id="viewWarn" class="warn" hidden></div>
+    </div>
+
+    <div class="group">
+      <div class="gtitle">Kimenet – hova lesz feltöltve?</div>
+      <div class="seg wide" id="platform"></div>
+      <div id="platformNote" class="pnote"></div>
+      <div id="customOut" hidden>
+        <div class="row"><span class="lbl">Képarány</span><div class="seg" id="ratio"></div></div>
+        <div class="row"><span class="lbl">Végleges méret</span><div class="seg" id="finalSize"></div></div>
+      </div>
+      <div class="row col">
+        <span class="lbl">Végleges kép módja</span>
+        <label class="radio"><input type="radio" name="fm" value="regen"> Mint a teszt + felskálázás <span class="muted">(ajánlott – azonos seed esetén pontosan a teszt képe lesz)</span></label>
+        <label class="radio"><input type="radio" name="fm" value="detail"> Részletgazdagabb újragenerálás <span class="muted">(8 lépés, 1,4 MP, lassabb – eltérhet a teszttől, ellenőrizd!)</span></label>
+      </div>
+      <div class="row"><span class="lbl">Mentés ide</span><button class="link path" id="outDir"></button><button class="link" id="outDirChange">módosít</button></div>
+    </div>
+
+    <details class="group">
+      <summary class="gtitle">Haladó: utasítás, seed</summary>
+      <label class="lbl">Kiegészítés (angolul a legjobb)</label>
+      <textarea id="extra" rows="2" placeholder="pl. keep the sleeves rolled up"></textarea>
+      <label class="lbl">A modellnek küldött utasítás <span class="muted">(átírható; ha átírod, ez lesz használva)</span></label>
+      <textarea id="promptBox" rows="7" spellcheck="false"></textarea>
+      <div class="row"><button class="link" id="promptReset">Visszaállítás az automatikusra</button></div>
+      <div class="row"><span class="lbl">Seed</span><input id="seed" type="number" placeholder="véletlen" style="width:140px"><span class="muted small">üresen: minden teszt más</span></div>
+    </details>
+
+    <details class="group">
+      <summary class="gtitle">Példaképek készítése</summary>
+      <p class="muted small">Az aktív képből minden beállítás-lehetőségről készít egy kis példaképet (kb. 20 teszt). Ezek jelennek meg a fenti kártyákon a vázlatrajzok helyett.</p>
+      <button class="btn ghost" id="buildExamples">Példák készítése az aktív képből</button>
+    </details>
+
+    <div class="actions">
+      <button class="btn primary big" id="testBtn">Teszt kép <small id="testEta"></small></button>
+      <button class="btn accent big" id="finalBtn">Végleges <small id="finalEta"></small></button>
+    </div>
+  </aside>
+</main>
+
+<div id="drop" class="drop"><div>Engedd el a képeket vagy a mappát</div></div>
+
+<dialog id="sysDlg" class="dlg wide">
+  <div class="dhead"><b>A gép terhelése</b><button class="x" data-close>✕</button></div>
+  <div id="sysInfo" class="sysinfo"></div>
+  <div id="sysCharts" class="syscharts"></div>
+  <div class="muted small">Az utolsó 5 perc, másodpercenként frissül. Vidd az egeret a grafikon fölé a pontos értékért.</div>
+</dialog>
+
+<dialog id="modelsDlg" class="dlg">
+  <div class="dhead"><b>Modellek (ComfyUI)</b><button class="x" data-close>✕</button></div>
+  <div id="modelsList"></div>
+  <div id="dlInfo" class="muted small"></div>
+  <div class="row"><button class="btn primary" id="dlBtn">Hiányzók letöltése</button></div>
+</dialog>
+
+<dialog id="comfyDlg" class="dlg wide">
+  <div class="dhead"><b>ComfyUI</b><button class="x" data-close>✕</button></div>
+  <div id="comfyInfo"></div>
+  <div class="row">
+    <button class="btn primary" id="comfyStart">Indítás</button>
+    <button class="btn ghost" id="comfyStop">Leállítás</button>
+    <a class="btn ghost" id="comfyOpen" target="_blank">Megnyitás böngészőben</a>
+  </div>
+  <pre id="comfyLog" class="log"></pre>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<div id="chat" class="chat" hidden>
+  <div class="chead"><b>💬 KOVA segítő</b><span class="muted small">röviden, érthetően</span><button class="x" id="chatClose">✕</button></div>
+  <div id="chatLog" class="clog"></div>
+  <div id="chatSugg" class="csugg"></div>
+  <form id="chatForm" class="cform"><input id="chatInput" placeholder="Kérdezz, pl. „mit csináljak most?”" autocomplete="off"><button class="btn primary">➤</button></form>
+</div>
+
+<script src="/illus.js"></script>
+<script src="/app.js"></script>
+<script src="/lightbox.js"></script>
+<script src="/alerts.js"></script>
+<script src="/helper.js"></script>
+</body>
+</html>

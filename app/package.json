@@ -1,0 +1,8 @@
+{
+  "name": "ruhafoto-studio",
+  "private": true,
+  "type": "module",
+  "description": "Ruhafotók javítása ComfyUI + Qwen-Image-Edit 2511 segítségével (helyi alkalmazás)",
+  "scripts": { "start": "node server.ts" },
+  "engines": { "node": ">=23.6" }
+}

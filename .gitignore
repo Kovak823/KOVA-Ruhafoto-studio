@@ -1,0 +1,32 @@
+# Saját fotók és kész képek – ezek nem kerülnek fel
+NYERS/
+VÁLOGATÁS/
+KÉSZ/
+hatter.jpg
+
+# Futás közbeni adatok (feltöltések, tesztek, gyorsítótár, napló, beállítások)
+app/data/
+
+# Python-környezet a képsegédhez (Inditas.bat újra létrehozza)
+app/.venv/
+__pycache__/
+*.pyc
+
+# ComfyUI, ha az alkalmazás mappájába került (külön töltendő le)
+ComfyUI_windows_portable/
+
+# Modellek és félkész letöltések
+*.gguf
+*.safetensors
+*.part
+
+# Nagy felbontású példaképek (a felületről újragenerálhatók)
+app/public/examples/large/
+
+# Rendszer- és szerkesztőfájlok
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
