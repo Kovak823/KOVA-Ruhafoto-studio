@@ -13,7 +13,9 @@ export const ROLES: { id: Role; label: string; hint: string }[] = [
   { id: 'skip', label: 'Kihagy', hint: 'nem kerül a képsorba' },
 ];
 export interface ItemPhoto { path: string; role: Role }
-export interface Item { id: string; name: string; photos: ItemPhoto[]; created: number }
+/** A „Végleges mappába” húzott kép: egy kész teszt-/végleges eredmény, amiből a végleges készül. */
+export interface Pick { jobId: string; view: string; file: string; label: string; ai: boolean; src?: string; w: number; h: number }
+export interface Item { id: string; name: string; photos: ItemPhoto[]; created: number; finalPicks?: Pick[]; listing?: Record<string, unknown> }
 
 const FILE = path.join(DATA_DIR, 'items.json');
 export const items: Item[] = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : [];
@@ -34,11 +36,13 @@ export function createItem(name: string | undefined, photos: ItemPhoto[]): Item 
   items.push(it); save();
   return it;
 }
-export function updateItem(id: string, patch: Partial<Pick<Item, 'name' | 'photos'>>): Item | null {
+export function updateItem(id: string, patch: { name?: string; photos?: ItemPhoto[]; finalPicks?: Pick[]; listing?: Record<string, unknown> }): Item | null {
   const it = items.find((x) => x.id === id);
   if (!it) return null;
   if (typeof patch.name === 'string' && patch.name.trim()) it.name = patch.name.trim();
   if (Array.isArray(patch.photos)) it.photos = patch.photos.filter((p) => p && typeof p.path === 'string' && ROLES.some((r) => r.id === p.role));
+  if (Array.isArray(patch.finalPicks)) it.finalPicks = patch.finalPicks;
+  if (patch.listing && typeof patch.listing === 'object') it.listing = patch.listing;
   save();
   return it;
 }

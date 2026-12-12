@@ -6,11 +6,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { comfy } from './src/comfy.ts';
 import { config, EXAMPLES_DIR, PORT, PUBLIC_DIR, saveConfig, UPLOAD_DIR } from './src/config.ts';
-import { cachedJpeg, isImage, listFolder } from './src/images.ts';
-import { avgSeconds, statKey, cancelJob, clearFinished, createJob, deleteResults, jobs, onJobsChange, planItem, removeJob, type JobKind } from './src/jobs.ts';
-import { createItem, defaultRoles, deleteItem, items, ROLES, updateItem } from './src/items.ts';
+import { cachedJpeg, imageSize, isImage, listFolder, runPy } from './src/images.ts';
+import { avgSeconds, statKey, cancelJob, clearFinished, createJob, createPickJob, deleteResults, jobs, onJobsChange, planItem, removeJob, type JobKind } from './src/jobs.ts';
+import { createItem, defaultRoles, deleteItem, items, ROLES, updateItem, type Pick } from './src/items.ts';
 import { dl, downloadMissing, ggufNodeOk, modelStatus } from './src/models.ts';
-import { buildPrompt, DEFAULT_SETTINGS, FINAL_SIZES, GROUPS, PLATFORMS, RATIOS, VIEWS, type Settings } from './src/options.ts';
+import { applyProfile, VINTED_RECOMMENDED, buildPrompt, DEFAULT_SETTINGS, FINAL_SIZES, GROUPS, PLATFORMS, RATIOS, VIEWS, type Settings } from './src/options.ts';
 import { history, onSample, startSysinfo } from './src/sysinfo.ts';
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.json': 'application/json' };
@@ -51,7 +51,7 @@ async function sendFile(res: http.ServerResponse, file: string, cache = 'no-cach
   fs.createReadStream(file).pipe(res);
 }
 const safeName = (s: string) => s.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 120);
-const mergeSettings = (s: Partial<Settings> | undefined): Settings => ({ ...DEFAULT_SETTINGS, ...(s || {}) });
+const mergeSettings = (s: Partial<Settings> | undefined): Settings => applyProfile({ ...DEFAULT_SETTINGS, ...(s || {}) });
 
 // ---- útvonalak ----
 async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -72,7 +72,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     const examplesLarge = fs.readdirSync(path.join(EXAMPLES_DIR, 'large')).filter((f) => f.endsWith('.jpg')).map((f) => f.slice(0, -4));
     return send(res, 200, {
       config: { ...config, uploadDir: UPLOAD_DIR }, comfy: comfyState(), models: modelsState(), jobs: jobView(), sys: history.slice(-120),
-      options: { groups: GROUPS, views: VIEWS, ratios: RATIOS, finalSizes: FINAL_SIZES, platforms: PLATFORMS, roles: ROLES, defaults: DEFAULT_SETTINGS },
+      options: { groups: GROUPS, views: VIEWS, ratios: RATIOS, finalSizes: FINAL_SIZES, platforms: PLATFORMS, roles: ROLES, defaults: DEFAULT_SETTINGS, recommended: VINTED_RECOMMENDED },
       items,
       examples, examplesLarge, avg: { test: avgSeconds('test'), final: avgSeconds('final'), final_detail: avgSeconds('final_detail'), upscale: avgSeconds('upscale') },
     });
@@ -94,6 +94,12 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     if (!isImage(f) || !fs.existsSync(f)) return send(res, 404, { error: 'Nincs ilyen kép' });
     const size = Number(q.get('size')) || (p === '/api/thumb' ? 360 : 1800);
     try { return await sendFile(res, await cachedJpeg(f, size), 'max-age=3600'); }
+    catch (e) { return send(res, 500, { error: (e as Error).message }); }
+  }
+  if (p === '/api/analyze') { // egyszerű képelemzés a segítő ajánlásához (fényerő, háttér, ruha színe)
+    const f = q.get('path') || '';
+    if (!isImage(f) || !fs.existsSync(f)) return send(res, 404, { error: 'Nincs ilyen kép' });
+    try { const out = await runPy(['analyze', await cachedJpeg(f, 800)]); return send(res, 200, { ...JSON.parse(out.trim().split('\n').pop() || '{}'), size: await imageSize(f) }); }
     catch (e) { return send(res, 500, { error: (e as Error).message }); }
   }
   if (p === '/api/file') { // eredmények kiszolgálása (teszt és végleges)
@@ -128,6 +134,39 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     const it = items.find((x) => x.id === mi[1]);
     if (!it) return send(res, 404, { error: 'Nincs ilyen ruhadarab' });
     try { return send(res, 200, planItem(it, mergeSettings(await json(req)))); } catch (e) { return send(res, 400, { error: (e as Error).message }); }
+  }
+  // Végleges mappa: a kiválasztott eredmények listája (a szerver a feladatsorból tölti ki az adatokat)
+  const mp = p.match(/^\/api\/items\/([\w-]+)\/(picks|final-picks|listing)$/);
+  if (mp && M === 'POST') {
+    const it = items.find((x) => x.id === mp[1]);
+    if (!it) return send(res, 404, { error: 'Nincs ilyen ruhadarab' });
+    const b = await json(req);
+    if (mp[2] === 'picks') {
+      const out: Pick[] = [];
+      for (const x of b.picks || []) {
+        const j = jobs.find((y) => y.id === x.jobId), r = j?.results.find((y) => y.view === x.view);
+        if (!j || !r || out.some((o) => o.file === r.file)) continue;
+        const pres = GROUPS.find((g) => g.id === 'presentation')?.options.find((o) => o.id === j.settings.presentation)?.label;
+        const auto = r.label || `${VIEWS.find((v) => v.id === r.view)?.label ?? r.view}${!j.itemId && pres ? ' – ' + pres : ''}`;
+        out.push({ jobId: j.id, view: r.view, file: r.file, label: String(x.label || auto).slice(0, 60), ai: r.ai !== false, src: r.src ?? (j.itemId ? undefined : j.source), w: r.w, h: r.h });
+      }
+      updateItem(it.id, { finalPicks: out }); broadcast('items', items);
+      return send(res, 200, it);
+    }
+    if (mp[2] === 'final-picks') {
+      try { const j = createPickJob(it, it.finalPicks || [], mergeSettings(b.settings)); return send(res, 200, { ids: [j.id] }); }
+      catch (e) { return send(res, 400, { error: (e as Error).message }); }
+    }
+    // hirdetés: adatok mentése a ruhadarabhoz + hirdetes.txt a kész mappába
+    updateItem(it.id, { listing: b.listing || {} }); broadcast('items', items);
+    let file = '';
+    const dir = typeof b.outDir === 'string' ? path.resolve(b.outDir) : '';
+    const rel = dir ? path.relative(path.resolve(config.outputDir), dir) : '..';
+    if (dir && !rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(dir) && typeof b.text === 'string') {
+      file = path.join(dir, 'hirdetes.txt');
+      await fsp.writeFile(file, '﻿' + b.text.replace(/\r?\n/g, '\r\n'), 'utf8');
+    }
+    return send(res, 200, { ok: true, file });
   }
   if (mi && M === 'PUT') { const it = updateItem(mi[1], await json(req)); broadcast('items', items); return it ? send(res, 200, it) : send(res, 404, { error: 'Nincs ilyen ruhadarab' }); }
   if (mi && M === 'DELETE') { deleteItem(mi[1]); broadcast('items', items); return send(res, 200, { ok: true }); }

@@ -85,6 +85,36 @@ def sheet(dst, cols, cell, paths):
     print("OK", out.size[0], out.size[1])
 
 
+def analyze(src):
+    """Egyszerű mérés a segítőnek: a kép közepe ≈ a ruha, a széle ≈ a háttér. JSON-t ír ki."""
+    import json
+    from PIL import ImageStat
+    im = load(src).convert("RGB")
+    im.thumbnail((400, 400))
+    w, h = im.size
+    center = im.crop((int(w * .3), int(h * .3), int(w * .7), int(h * .7)))
+    bw, bh = max(1, int(w * .08)), max(1, int(h * .08))
+    ring = [im.crop((0, 0, w, bh)), im.crop((0, h - bh, w, h)), im.crop((0, 0, bw, h)), im.crop((w - bw, 0, w, h))]
+
+    def lum(part):
+        st = ImageStat.Stat(part.convert("L"))
+        return st.mean[0], st.stddev[0]
+
+    def sat(part):
+        return ImageStat.Stat(part.convert("HSV")).mean[1]
+
+    gl, gstd = lum(center)
+    bl = sum(lum(r)[0] for r in ring) / 4
+    bstd = sum(lum(r)[1] for r in ring) / 4
+    al, _ = lum(im)
+    rgb = ImageStat.Stat(center).mean
+    print(json.dumps({
+        "brightness": round(al), "garmentLum": round(gl), "garmentStd": round(gstd), "bgLum": round(bl), "bgStd": round(bstd),
+        "garmentSat": round(sat(center)), "bgSat": round(sum(sat(r) for r in ring) / 4),
+        "garmentRgb": [round(x) for x in rgb], "contrast": round(abs(gl - bl)),
+    }))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     try:
@@ -95,6 +125,8 @@ if __name__ == "__main__":
         elif a[0] == "info":
             im = load(a[1])
             print(im.size[0], im.size[1])
+        elif a[0] == "analyze":
+            analyze(a[1])
         elif a[0] == "sheet":
             sheet(a[1], int(a[2]), int(a[3]), a[4:])
         else:

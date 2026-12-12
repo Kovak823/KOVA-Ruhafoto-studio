@@ -38,6 +38,10 @@ Lépések:
 4. **✔ Jó – végleges ebből** → ugyanezek a képek a platform méretére skálázva, pár mp/kép.
 5. Eredmény: `KÉSZ\<ruha neve>\01_elol.jpg, 02_hatul.jpg, 03_jobbrol34.jpg, 04_cimke.jpg, 05_hiba1.jpg, …` – a sorszám a feltöltési sorrend (az 1. a Vinted-borító).
 
+**Képsor mód** (a ruhadarab beállításainál):
+- **Fotónként 1 kép** (alap, `itemMode: 'simple'`): elöl → `01_elol`, hátul → `02_hatul`, címke/anyag → `03_anyag`, hiba → `hiba1…`. 3 fotó = 3 kép. A 3D nézetek kimaradnak, a Nézetek rész elhalványul.
+- **Bővített** (`'full'`): a 3D nézetek és az eredeti fotók is bekerülnek (a régi viselkedés).
+
 Opciók: **Extra bemutatás** (pl. láthatatlan baba mellé modellen is), **Anyagminta a címkefotóról** (alapból ki – a közeli fotó gyűrődéseit is átveheti), **Eredeti fotók is a képsorba** (alapból be – Vinteden legyen valódi fotó is).
 
 ## Segítő chatbot (💬 Segítő, jobb felső sarok)
@@ -65,6 +69,56 @@ A tudás a `public/helper.js` `T` (témák) és `SET` (beállítások) listájá
 - A beállítás-kártya képére kattintva nagy nézet nyílik: fent a kategória és az opció neve (pl. „HÁTTÉR · Bézs vászon”), a leírás és a felbontás.
 - Kattintás = 3× nagyítás a kattintás helyére, görgő = 1–6×, nagyítva húzással mozgatható; ← → lapozás, Esc bezárás; „Ezt választom / Hozzáadom” gomb.
 - A példaképek mostantól nagyban is mentődnek (`public/examples/large/<kulcs>.jpg`, 1600 px). A régiek 480 px-esek → a nagyítóban „Nagy felbontású példa készítése” (az aktív fotóból, kb. 1 perc), vagy a „Példaképek készítése” mindet újragenerálja.
+
+## Végleges mappa (`public/tray.js`)
+- Az „Eredmények” alatt (ruhadarab módban a képsor alatt) egy **📁 Végleges mappa** sáv.
+- Fent kiválasztható, melyik ruhadarabhoz tartozik. Ruhadarab módban az aktív ruhához van kötve. Ha nincs kiválasztva, az első húzáskor létrejön egy új ruhadarab az aktuális fotóból.
+- Bekerülés: húzás az eredmény-csempékről (a kijelölt képek együtt mennek), a képsor kész csempéiről, vagy a **📁 Végleges mappába (n)** gombbal. Átrendezés húzással, átnevezés a címkén, ✕ kivesz.
+- **Végleges generálás**: `POST /api/items/:id/final-picks` létrehoz egy `picked` végleges feladatot (`createPickJob`). Az AI-képek ESRGAN felskálázást kapnak; ha már végleges méretűek, csak átmásolódnak. A valódi fotókat az `enhance` javítja. Kimenet: `KÉSZ\<ruha>\01_<név>.jpg…`
+- Tárolás: `item.finalPicks` (`POST /api/items/:id/picks` – a szerver a feladatsorból tölti ki a fájlt, a méretet, az AI-jelzőt és a forrást; az ismétlődő fájlokat kiszűri).
+
+## Hirdetés + ártipp (`public/listing.js`)
+- Ruhadarab végleges feladata után **magától megnyílik**. Elérhető még: a Végleges mappa „📝 Hirdetés” gombja, a képsor „📝 Hirdetés + ártipp” gombja és a chatbot („mennyiért adjam el?”).
+- Mezők: kategória (a névből felismeri), nem, márka (lista, a szintet felismeri), márkaszint, méret (gyorsgombok kategória szerint), **állapot** (a Vinted HU 5 címkéje magyarázattal; ha van hibafotó, „Jó”-t javasol), szín, anyag, méretek, hibák, bolti ár, hirdetési ár, egyéb, „digitálisan javított fotók” jelzés.
+- Kimenet: **cím, leírás, caption** (Instagram/Facebook) és hashtagek, másolás gombokkal. A „💾 Mentés a kész mappába” `hirdetes.txt`-t ír (csak a KÉSZ mappán belülre). Az adatok a ruhadarabhoz mentődnek (`item.listing`).
+- **Ármodell** (2026. decemberi kutatás alapján):
+  - kategória alapsáv „Jó” állapotban, H&M/Zara szinten: póló 1000–2500, ing 1500–3500, pulóver 2000–4500, kapucnis 2500–5000, farmer 2000–4500, nadrág 1500–3500, rövidnadrág 1000–2500, szoknya 1500–3500, ruha 2000–5000, dzseki 3000–7000, kabát 5000–12 000, sport 1500–4000, cipő 2500–7000, táska 2000–6000, kiegészítő 500–2500 Ft;
+  - márka szorzó: noname ×0,6 · fast fashion ×1 · márkás ×1,4 · prémium ×2,2 · luxus ×5 (alacsony megbízhatóság);
+  - állapot szorzó: új címkével ×1,8 · új ×1,5 · kiváló ×1,25 · jó ×1 · kielégítő ×0,6; gyerekruha ×0,6; leírt hiba ×0,85;
+  - bolti árból (ha megadva): új címkével 50–70%, új 40–60%, kiváló 30–45%, jó 20–35%, kielégítő 10–20%. Ez a Vinted ajánlásánál kb. 10 százalékponttal lejjebb van, a magyar piachoz igazítva. A végső sáv súlyozott átlag: 2/3 modell, 1/3 bolti ár;
+  - javasolt kezdőár: a sáv közepe +10% (alkuhoz), …90-re kerekítve; „gyors eladás” = a sáv alja.
+- Források: vinted.hu katalógus (kabátok, Tommy Hilfiger pulóverek/ingek), Vinted súgó (állapotok, árazás), Post Office útmutató, Eurotex, Extra Használtruha és BeSmart blog, Relisted, Plott Data, Zara HU árak.
+
+## Vinted / Általános mód (`public/profile.js`, `applyProfile` az options.ts-ben)
+- Bal fent legördülő: **🛍 Vinted mód** (alap) vagy **🌐 Általános mód**. `settings.profile`.
+- Vinted: a szerver (`mergeSettings` → `applyProfile`) és a felület is kényszeríti: platform Vinted, 4:5, 2000 px (1600×2000), `itemMode: 'simple'`, `views: ['front']`. A zárolt részek (Kimenet, Nézetek, Ruhadarab képsor) halványak, 🔒 megjegyzéssel és „Általános módra váltás” linkkel.
+- Általános: minden szabad (¾, oldal, hátulnézet, bővített képsor, tetszőleges méret).
+- **☰ Menü**: Egyéni képvágás, Új ruhadarab, Vinted ajánlott beállítás, Miért ez az ajánlott?, Kész mappa, Modellek, Segítő.
+
+## Vinted ajánlott beállítás + indoklás
+- „⭐ Vinted ajánlott” gomb (Beállítások fejléc) és Menü. Alap: láthatatlan baba (női; „férfi” a ruha nevéből), fehér háttér, kivasalva, természetes térhatás és fény, szösztelenítés, Vinted kimenet, fotónként 1 kép. Cipő/táska/kiegészítő: „Ahogy a fotón”.
+- **Képelemzés** (`GET /api/analyze?path=` → `imgtool.py analyze`): a kép közepe ≈ ruha, széle ≈ háttér; fényesség, szórás, telítettség, kontraszt, méret. Nagyon világos ruha → **világosszürke** háttér (fehéren eltűnne), sötét fotó → **stúdiófény**, zajos háttér / alacsony kontraszt / kis felbontás → megjegyzés.
+- A chatbot („miért ez az ajánlott?”) pontokba szedi az indoklást és a mért tényeket; a segítő válaszai mostantól lehetnek aszinkronok.
+
+## Új ruhadarab helyekkel (`public/newitem.js`)
+- Az „Új ruhadarab” mező (kattintás vagy ráhúzás) és a „➕ Ruhadarab a kijelöltekből” egy ablakot nyit 4 hellyel: **1 Elölről (kötelező) · 2 Hátulról · 3 Anyag / címke · 4 Hiba (0–3)**. Ráhúzott fotók sorrendben kerülnek a szabad helyekre, a fölöslegesek a „Még nincs helye” sávba; húzással cserélhetők. Létrehozáskor a szerepek PUT-tal mentődnek.
+- A megnyitott ruhadarab fotói szerep szerinti oszlopokban (Elölről · Hátulról · Anyag / címke · Hiba · Kihagy), oszlopok között húzással áthelyezhetők (elöl/hátul cserél).
+
+## Egyéni képvágás (`public/crop.js`)
+- Teljes képernyős szerkesztő (Menü → ✂). Kutatás alapján (Windows Fényképek, Pixlr, VSCO, Lightroom, img2go, Renderfire) az amatőr vágóprogramok szokásos funkciói: szabad és fix arányok (Eredeti, 1:1, 4:5, 3:4, 2:3, 9:16, 5:4, 4:3, 3:2, 16:9), álló/fekvő csere, teljes kép, középre; sablonok (Vinted 1600×2000, Instagram 1080×1350, Facebook 2048×2048, Story 1080×1920, fekvő 1920×1080); kimeneti méret (eredeti / hosszabb oldal / pontos szél.×mag.); 90°-os forgatás, vízszintes/függőleges tükrözés, **egyenesítés** ±45° (a legnagyobb üres sarok nélküli kivágásra áll); harmadolás / aranymetszés / sűrű rács; nagyítás (görgő); fényerő, kontraszt, telítettség; visszavonás/újra (Ctrl+Z / Ctrl+Y); nyilakkal 1 px (Shift: 10 px) mozgatás.
+- A kép a szerverről jön (`/api/image?size=8000`, így HEIC is megy); az előnézet 1400 px-es, a mentés teljes felbontásból készül. Mentés: `data\uploads\vagas\<név>_vagott_<idő>.jpg`, majd megnyitja; „Mentés másként…” a választott helyre.
+- „▶ Mentés + teszt kép”: Vinted módban fix elölnézet, Általános módban választható nézet (Elölről, ¾, oldal, hátul, felülről, közeli).
+
+## Nagyítás a nézőben
+- Görgő (a kurzor körül), dupla kattintás (1× ↔ 3×), − / % / + / ⤢ gombok fent középen; nagyítva húzással mozgatható. Összehasonlításnál a két réteg egy közös keretben nagyít, a csúszka a képernyőn marad (a fogója közelében húzva a csúszka mozdul).
+
+## Bemutatás: női / férfi
+- **Láthatatlan baba – női** (`ghost`, női alkat) és **– férfi** (`ghost_m`, széles váll, egyenes törzs).
+- Modellek valósághűbben: a prompt „valódi embert”, természetes bőrtextúrát (pórusok, bőrtónus-eltérések), valódi kezeket, 50 mm-es objektívet és természetes fényt kér, és kizárja a 3D-render / baba / „airbrush” hatást (a „photorealistic” szót szándékosan kerüli, mert attól lesz műanyag a bőr). Modellen bemutatásnál **8 lépéses** Lightning fut (lassabb, de részletesebb bőr és anyag).
+- Mérés (szürke póló példa): a bőr és a test természetesebb, de a modell hajlamos a felső szélen a szájat/állat is mutatni – „valódi ember” kifejezésre az egész arcot behozta, ezért a prompt a régi „cropped at the chin” mondatot használja, a végén megismételve. Ha belelóg, az Egyéni képvágással levágható. Modell kb. 94 mp/kép (8 lépés), láthatatlan baba kb. 60–75 mp.
+
+## Hátterek
+Fehér stúdió, világosszürke, világos fa, bézs vászon, fehér márvány, világos szoba, **ablak mellett, ágyon, fehér téglafal, beton, pasztell papír, gardrób, butik, park, városi utca**, saját. A beltéri és kültéri hátterek promptja kis mélységélességet (elmosott háttér) kér, így realisztikusabb és a ruha marad fókuszban. Az új hátterekhez rajzolt illusztráció tartozik; valódi példakép a nagyítóban a „Nagy felbontású példa készítése” gombbal készíthető.
 
 ## GitHub
 - `README.md` (gyökér): telepítés (Node.js, Python, ComfyUI portable a Comfy-Org/ComfyUI releases oldalról, ComfyUI-GGUF, modellek táblázata linkekkel), indítás, használat, hibaelhárítás, licencek.

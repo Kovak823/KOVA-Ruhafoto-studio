@@ -24,7 +24,7 @@
     saveSettings(); renderSettings();
   }
   const A = {
-    pick: ['📷 Fotók kiválasztása', () => $('#newDropInput').click()],
+    pick: ['📷 Új ruhadarab (helyekkel)', () => window.NewItem.open()],
     showDrop: ['👉 Mutasd, hol', () => flash('#newDrop')],
     test: ['▶ Teszt képsor indítása', () => (S.activeItem ? queueItem('test') : $('#testBtn').click())],
     comfy: ['⚡ ComfyUI indítása', () => api('/api/comfy/start', {}).then(() => toast('ComfyUI indul…')).catch((e) => toast(e.message, true))],
@@ -36,10 +36,7 @@
     roles: ['👉 Mutasd a szerepeket', () => flash('#itemPhotos')],
     settings: ['⚙ Beállítások', () => flash('#groups')],
     platform: ['👉 Kimenet', () => flash('#platform')],
-    recommended: ['✨ Ajánlott beállítás', () => {
-      Object.assign(S.settings, { presentation: 'ghost', background: 'white', ironing: 'full', depth: 'natural', light: 'natural', includeOriginals: true });
-      setOpt('platform', 'vinted'); say('Beállítottam: <b>láthatatlan baba, fehér háttér, kivasalva, természetes térhatás, Vinted</b>. Ez a legbiztosabb webshopos kinézet.');
-    }],
+    recommended: ['⭐ Vinted ajánlott beállítás', () => window.Profile.applyRecommended().then((r) => say(window.Profile.explainHtml(r)))],
   };
 
   // ---------- állapotfüggő „mi a következő lépés” ----------
@@ -113,6 +110,15 @@
     ['background', 'marble', /marvany/],
     ['background', 'room', /szoba|lakas/],
     ['background', 'keep', /eredeti hatter|hatter.*marad/],
+    ['background', 'window', /ablak/],
+    ['background', 'bed', /\bagy(on|ra)?\b|agynemu|lepedo/],
+    ['background', 'brick', /tegla/],
+    ['background', 'concrete', /beton/],
+    ['background', 'pastel', /pasztell|puder/],
+    ['background', 'wardrobe', /gardrob|polc/],
+    ['background', 'boutique', /butik|ruhabolt|uzlet/],
+    ['background', 'park', /\bpark|kulter|fak kozott|termeszetben/],
+    ['background', 'street', /utca|varos/],
     ['ironing', 'none', /ne vasal|vasalas nelkul|ne simit/],
     ['ironing', 'light', /enyhe|kicsit (simit|vasal)/],
     ['ironing', 'full', /vasal|gyurod|gyurt/],
@@ -135,7 +141,7 @@
   const T = [
     { k: ['mit csinaljak', 'kovetkezo', 'kezdjem', 'kezdes', 'hogyan kezd', 'segits', 'lepes', 'hogyan mukodik', 'hogyan hasznal', 'mi a teendo', 'elakadtam', 'most mi'], a: nextStep },
     { k: ['feltolt', '3 kep', '5 kep', '3 fot', '5 fot', 'tobb kep', 'tobb fot', 'egyszerre', 'hova tegyem', 'hova huz', 'beadni', 'beadok', 'behuz', 'betolt', 'kepeket hova', 'uj ruha'],
-      a: () => ({ t: 'A bal felső kék <b>„Új ruhadarab”</b> mezőbe:\n• <b>húzd rá</b> egyszerre a ruha 3–5 fotóját, vagy\n• <b>kattints rá</b>, és jelöld ki a fotókat (Ctrl + kattintás).\nA sorrendet a fájlnév adja (iPhone: a fotózás sorrendje): elöl → hátul → címke → hibák. Utána a szerepek átállíthatók.', a: [A.pick, A.showDrop] }) },
+      a: () => ({ t: 'Kattints a bal felső kék <b>„Új ruhadarab”</b> mezőre (vagy húzd rá a fotókat). Megnyílik egy ablak <b>4 külön hellyel</b>:\n1. <b>Elölről</b> (kötelező)\n2. <b>Hátulról</b>\n3. <b>Anyag / címke</b>\n4. <b>Hiba</b> (0–3 fotó)\nMinden fotót a helyére teszel (húzással cserélhetők), így a program biztosan tudja, melyikből melyik nézet készül.', a: [A.pick, A.showDrop] }) },
     { k: ['szerep', 'sorrend', 'felcserel', 'csere', 'rossz helyen', 'melyik az elol', 'hatulja', 'rossz sorrend'],
       a: () => ({ t: 'A megnyitott ruha fotói alatt van egy lenyíló lista: <b>Elöl / Hátul / Címke / Hiba / Kihagy</b>. Ott bármelyiket átállíthatod. A ⇄ gomb felcseréli az elejét és a hátát.', a: curItem() ? [A.roles] : [A.items] }) },
     { k: ['folt', 'lyuk', 'serul', 'kopas', 'hibat fotoz', 'hibas ruha', 'hiba fot', 'szakad', 'bolyhos'],
@@ -175,11 +181,31 @@
     { k: ['seed', 'ugyanaz', 'mas valtozat', 'masik verzio', 'ujra general', 'ujat'],
       a: () => ({ t: 'Minden teszt más változatot ad. Ha egy tetszik, a végleges <b>pontosan azt</b> nagyítja fel. Új változathoz egyszerűen indíts új tesztet.', a: curItem() ? [['🎲 Új változat', () => { S.settings.seed = null; saveSettings(); queueItem('test'); }]] : [] }) },
     { k: ['mit allitsak', 'ajanl', 'legjobb beallitas', 'milyen beallitas', 'mi a legjobb'],
-      a: () => ({ t: 'A legbiztosabb webshopos kinézet: <b>láthatatlan baba + fehér háttér + kivasalva + természetes térhatás</b>, Vinted méretben. Beállítsam?', a: [A.recommended] }) },
+      a: async () => { const r = await window.Profile.recommend(); return { t: window.Profile.explainHtml(r) + '\n\nBeállítsam?', a: [['⭐ Igen, beállítom', () => window.Profile.applyRecommended().then(() => say('✔ Beállítva.'))]] }; } },
     { k: ['nezet', 'szog', 'oldalrol', 'haromnegyed', '3/4', 'tobb szog'],
       a: () => ({ t: 'A jobb oldali <b>Nézetek</b> résznél kapcsolhatsz be további szögeket (¾, oldal, felülről, közeli). Ezeket az AI az elölnézetből „forgatja el”. Jól mutatnak, de minden nézet +1 perc.', a: [['👉 Nézetek', () => flash('#views')]] }) },
     { k: ['modellen', 'modellre', 'emberen', 'igazi ember', 'valaki viseli', 'rajta van', 'felveve', 'hordva'],
       a: () => ({ t: 'Viselve is meg tudom mutatni. Az arc nem látszik (állnál vágva), csak a ruha. Melyik legyen?\nTipp: a <b>próbababa</b> a legmegbízhatóbb, a modell látványosabb.', a: [['👩 Női modell', () => { setOpt('presentation', 'model_f'); say('Beállítva: női modell.'); }], ['👨 Férfi modell', () => { setOpt('presentation', 'model_m'); say('Beállítva: férfi modell.'); }], ['🧍 Próbababa', () => { setOpt('presentation', 'mannequin'); say('Beállítva: próbababa.'); }]] }) },
+    // ---- ajánlott beállítás: miért? ----
+    { k: ['miert ez az ajanlott', 'miert ajanlott', 'miert ez a beallitas', 'miert ezt ajanlod', 'indokold', 'ajanlott beallitas', 'vinted ajanlott', 'ajanlott alapbeallitas', 'alapbeallitas'],
+      a: async () => { const r = await window.Profile.recommend(); return { t: window.Profile.explainHtml(r), a: [['⭐ Beállítom', () => window.Profile.applyRecommended().then(() => say('✔ Beállítva.'))]] }; } },
+    { k: ['altalanos mod', 'vinted mod', 'mod valt', 'altalanos', 'miert nem tudom allitani', 'zarolva', 'lakat', 'fix'],
+      a: () => ({ t: `Bal fent választhatsz módot:\n• <b>🛍 Vinted</b>: a Vinted szabályai érvényesek – 4:5, 1600×2000 px, fotónként 1 kép, a nézet fix (elöl → elöl, hátul → hátul).\n• <b>🌐 Általános</b>: minden szabad – képarány, méret, ¾ / oldal / hátulnézet, bővített képsor.\nMost: <b>${window.Profile.isVinted() ? 'Vinted' : 'Általános'}</b>.`, a: [['🛍 Vinted mód', () => window.Profile.setProfile('vinted')], ['🌐 Általános mód', () => window.Profile.setProfile('general')]] }) },
+    { k: ['vag', 'vagas', 'vagni', 'kivag', 'egyenesit', 'ferde', 'forgat', 'tukroz', 'kepvagas', 'crop'],
+      a: () => ({ t: 'A <b>☰ Menü → ✂ Egyéni képvágás</b> egy külön képszerkesztő: feltöltheted a képet (vagy a kiválasztottat nyitja meg), és:\n• szabad vagy fix arányú vágás (1:1, 4:5, 3:4, 9:16, 16:9…), pontos pixelméret\n• forgatás 90°-onként, tükrözés, <b>egyenesítés</b> csúszkával\n• harmadolós rács, nagyítás\n• fényerő, kontraszt, telítettség\n• visszavonás / újra\nA kész kép új fájlként mentődik. Általános módban rögtön generálhatsz is belőle, választott nézetben.', a: [['✂ Megnyitás', () => window.CropEditor.open(S.active || null)]] }) },
+    // ---- végleges mappa, hirdetés, ár ----
+    { k: ['vegleges mappa', 'mappaba', 'huzni', 'huzas', 'huzom', 'kivalasztott kep', 'kivalogat', 'csak ezeket', 'csak ezek', 'melyik kepek legyenek', 'osszevalogat'],
+      a: () => ({ t: 'A <b>📁 Végleges mappa</b> az „Eredmények” alatt van:\n1. Fent válaszd ki, melyik <b>ruhadarabhoz</b> tartozzanak a képek (ha nincs, magától létrejön).\n2. <b>Húzd bele</b> a kiválasztott képeket az eredmények közül – vagy jelöld ki őket (☐) és nyomd meg a <b>📁 Végleges mappába</b> gombot. Több kijelölt kép egyszerre húzható.\n3. A mappán belül húzással átrendezheted, a név átírható, a ✕ kiveszi.\n4. <b>Végleges generálás</b>: csak ezek a képek készülnek el nagyban (felskálázás, nincs újragenerálás).', a: [['👉 Mutasd', () => { $('#finalTray').scrollIntoView({ behavior: 'smooth', block: 'center' }); flash('#finalTray'); }]] }) },
+    { k: ['3 kep kell', 'csak 3', 'fotonkent', 'egy kep fotonkent', 'tul sok kep', 'miert ennyi kep', 'kevesebb kep', 'elol hatul anyag'],
+      a: () => ({ t: 'A ruhadarab beállításainál a <b>„Fotónként 1 kép”</b> mód (alapból ez van): minden fotóból pontosan 1 kép lesz.\n• elöl-fotó → elölnézet\n• hátul-fotó → hátulnézet\n• anyag/címke → anyagkép\n• hiba → hibakép\nÍgy 3 fotó = 3 kép. A <b>„Bővített”</b> mód a 3D nézeteket és az eredeti fotókat is hozzáteszi.', a: curItem() ? [['👉 Mutasd', () => flash('#itemMode')]] : [A.items] }) },
+    { k: ['hirdetes', 'leiras', 'caption', 'szoveg', 'sablon', 'cimet', 'mit irjak', 'hashtag', 'mennyire hasznalt', 'hasznaltsag'],
+      a: () => { const id = S.activeItem || S.trayItem;
+        return { t: 'A <b>📝 Hirdetés</b> ablak megírja a <b>címet, a leírást és a captiont</b> (Instagram/Facebook), és ad egy <b>💡 ártippet</b>. Csak a márkát, a méretet és az állapotot kell kiválasztanod – a kategóriát és a színt a ruha nevéből kitalálja.\nA végleges generálás után magától megnyílik; a „💾 Mentés a kész mappába” egy hirdetes.txt-t tesz a képek mellé.', a: id ? [['📝 Hirdetés megnyitása', () => window.Listing.open(id)]] : [A.items] }; } },
+    { k: ['ar', 'arat', 'arazas', 'arazzam', 'mennyiert', 'mennyit kerj', 'mennyit er', 'mennyit fizet', 'mennyiert adjam', 'olcso', 'draga', 'artipp', 'alku'],
+      a: () => { const id = S.activeItem || S.trayItem;
+        return { t: 'Az ártipp a <b>vinted.hu</b> valódi hirdetési áraiból és a Vinted ajánlásából számol:\n• kategória alapára („Jó” állapot, H&M/Zara szint), pl. póló 1000–2500 Ft, pulóver 2000–4500 Ft, kabát 5000–12 000 Ft\n• × márka: noname ×0,6 · márkás ×1,4 · prémium ×2,2 · luxus ×5\n• × állapot: új címkével ×1,8 · kiváló ×1,25 · jó ×1 · kielégítő ×0,6\n• ha megadod a bolti árat, azzal is pontosít.\nA <b>kezdőár</b> kb. 10%-kal magasabb, hogy legyen hova alkudni. Ez becslés – a 🔎 gombbal megnézheted a hasonló hirdetéseket.', a: id ? [['💡 Ártipp ehhez a ruhához', () => window.Listing.open(id)]] : [A.items] }; } },
+    { k: ['realisztikus hatter', 'milyen hatter', 'hatterek', 'tobb hatter', 'uj hatter', 'szep hatter'],
+      a: () => ({ t: 'Hátterek: fehér stúdió, világosszürke, világos fa, bézs vászon, márvány, világos szoba, <b>ablak mellett, ágyon, fehér téglafal, beton, pasztell papír, gardrób, butik, park, városi utca</b>.\nA kültéri és a szobás hátterek el vannak mosva (mint egy igazi fotón), így a ruha marad a fókuszban. A kártyára kattintva nagyban is megnézheted a példát.', a: [['👉 Háttér beállítás', () => { const g = [...document.querySelectorAll('.gtitle')].find((x) => /^Háttér/.test(x.textContent)); g?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }]] }) },
     // ---- mentés ----
     { k: ['ment', 'lement', 'elment', 'letolt', 'mentes', 'mentsem', 'kimentes', 'sajat mappaba', 'pendrive'],
       a: () => { const t = currentSaveTarget();
@@ -247,7 +273,7 @@
     { k: ['mit tudsz', 'sugo', 'menu', 'miben segitesz', 'mire vagy jo', 'help'],
       a: () => ({ t: 'Ezekben segítek. Kattints egy témára:', a: [
         ['🚀 Mi a következő lépés', () => ask('mit csinaljak most')], ['📷 Fotók beadása', () => ask('hova huzzam a kepeket')], ['🎨 Beállítások', () => ask('mi van beallitva')],
-        ['💾 Mentés', () => ask('hogyan mentem')], ['📊 Gép terhelése', () => ask('mi terheli a gepet')], ['🛠 Hibakeresés', () => ask('mi a baj')],
+        ['💾 Mentés', () => ask('hogyan mentem')], ['📁 Végleges mappa', () => ask('vegleges mappa')], ['📝 Hirdetés + ár', () => ask('mennyiert adjam el')], ['📊 Gép terhelése', () => ask('mi terheli a gepet')], ['🛠 Hibakeresés', () => ask('mi a baj')],
         ['📝 Hirdetésszöveg', () => ask('irj hirdetes leirast')], ['💰 Árazás', () => ask('arazas')], ['📸 Fotózási tippek', () => ask('hogyan fotozzak')],
         ['📐 Vinted méretek', () => ask('milyen meret')], ['⚖ Vinted szabályok', () => ask('vinted szabalyok')], ['⌨ Gyorsbillentyűk', () => ask('gyorsbillentyu')]] }) },
     { k: ['ki vagy', 'mi ez az app', 'mire jo ez', 'mit csinal az app'],
@@ -316,8 +342,10 @@
     if (show) bubble('me', esc(text));
     H.push(text);
     let r; try { r = answer(text); } catch (e) { r = { t: 'Hoppá, valami nem stimmel: ' + esc(e.message) }; }
-    lastActs = r.a || [];
-    setTimeout(() => say(r.t, r.a || []), 150);
+    Promise.resolve(r).catch((e) => ({ t: 'Hoppá, valami nem stimmel: ' + esc(e.message) })).then((r) => { // a képelemzős válasz aszinkron
+      lastActs = r.a || [];
+      setTimeout(() => say(r.t, r.a || []), 150);
+    });
   }
   function renderSugg() {
     const s = ['📋 Mit tudsz?', 'Mit csináljak most?', 'Hova húzzam a 3–5 képet?', 'Hogyan mentem?', 'Mi terheli a gépet?', 'Hol tart?', 'Mi a baj?', 'Hirdetésszöveg', 'Ajánlott beállítás'];

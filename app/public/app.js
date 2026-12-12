@@ -58,6 +58,7 @@ function connectEvents() {
           if (j.kind === 'example') { S.examples.add(j.exampleKey); S.examplesLarge.add(j.exampleKey); S.exV = Date.now(); renderSettings(); window.refreshLightbox?.(j.exampleKey); }
           if (!j.itemId && j.source === S.active && j.results.length) { S.result = { jobId: j.id, view: j.results[0].view }; S.mode = 'compare'; }
           if (j.itemId && j.itemId === S.activeItem) S.itemJobId = j.id;
+          if (j.itemId && j.kind === 'final') setTimeout(() => window.Listing?.offer(j), 400);
           toast(`${j.kind === 'final' ? 'Végleges' : j.kind === 'example' ? 'Példakép' : 'Teszt'} kész: ${j.sourceName}`);
         }
         if (j.status === 'error') toast(`Hiba (${j.sourceName}): ${j.error}`, true);
@@ -67,7 +68,7 @@ function connectEvents() {
     if (S.activeItem) renderItemJobs();
     renderViewer();
   });
-  es.addEventListener('items', (e) => { S.items = JSON.parse(e.data); renderItems(); if (S.activeItem) renderItem(); });
+  es.addEventListener('items', (e) => { S.items = JSON.parse(e.data); renderItems(); if (S.activeItem) renderItem(); window.Tray?.render(); });
   es.addEventListener('comfy', (e) => { S.comfy = JSON.parse(e.data); renderComfy(); });
   es.addEventListener('models', (e) => { S.models = JSON.parse(e.data); renderModels(); });
   es.onerror = () => { $('#comfyBtn').innerHTML = '<span class="dot bad"></span> Az alkalmazás szervere nem válaszol'; };
@@ -199,7 +200,7 @@ nd.addEventListener('dragleave', () => nd.classList.remove('on'));
 nd.addEventListener('drop', (e) => {
   e.preventDefault(); e.stopPropagation(); nd.classList.remove('on');
   dragN = 0; $('#drop').classList.remove('on');
-  createItemFromFiles([...e.dataTransfer.files]);
+  window.NewItem.open([...e.dataTransfer.files]); // a helyek (elöl/hátul/anyag/hiba) ellenőrzéséhez
 });
 
 let dragN = 0;
@@ -276,6 +277,14 @@ function renderViewer() {
     v.innerHTML = `<img class="layer" src="${orig}" draggable="false"><img class="layer top" src="${fileUrl(cr.res.file, cr.job.finished)}" draggable="false"><div class="handle"></div><span class="tag l">Eredeti</span><span class="tag r">${cr.job.kind === 'final' ? 'Végleges' : 'Teszt'} · ${esc(cr.res.label || viewName(cr.res.view))}</span>${run}`;
     applySplit();
   }
+  // nagyítás: a képrétegek egy közös, nagyítható keretbe kerülnek (összehasonlításnál együtt mozognak)
+  const zw = document.createElement('div'); zw.className = 'zw';
+  $$('img.layer', v).forEach((im) => zw.appendChild(im));
+  v.prepend(zw);
+  if (S.zoomKey !== srcPath) { S.zoomKey = srcPath; S.zoom = { z: 1, x: 0, y: 0 }; }
+  v.insertAdjacentHTML('beforeend', `<div class="zoomctl" title="Nagyítás: görgő vagy dupla kattintás · húzással mozgatod"><button data-z="-">−</button><span class="zl"></span><button data-z="+">+</button><button data-z="0" title="Teljes kép">⤢</button></div>`);
+  $$('.zoomctl button', v).forEach((b) => { b.onpointerdown = (e) => e.stopPropagation(); b.onclick = (e) => { e.stopPropagation(); const r = v.getBoundingClientRect(); b.dataset.z === '0' ? setZoom(1) : setZoom(S.zoom.z * (b.dataset.z === '+' ? 1.5 : 1 / 1.5), r.width / 2, r.height / 2); }; });
+  applyZoom();
   if (cr && S.mode !== 'orig') {
     v.insertAdjacentHTML('beforeend', `<button class="vsave" title="Ez a kép – mentés a választott helyre (Ctrl+S)">💾 Mentés</button>`);
     const b = $('.vsave', v);
@@ -286,12 +295,56 @@ function renderViewer() {
 function applySplit() {
   const v = $('#viewer'), top = $('.top', v), h = $('.handle', v);
   if (!top) return;
-  top.style.clipPath = `inset(0 0 0 ${S.split}%)`;
+  const z = S.zoom || { z: 1, x: 0, y: 0 }, W = v.clientWidth || 1;
+  const local = ((S.split / 100) * W - z.x) / z.z / W * 100; // a csúszka a képernyőn marad, a vágás a nagyított képhez igazodik
+  top.style.clipPath = `inset(0 0 0 ${Math.max(0, Math.min(100, local))}%)`;
   h.style.left = S.split + '%';
 }
+// ---- nagyítás a középső képen (görgő, dupla katt, +/− gombok, húzással mozgatás) ----
+S.zoom = { z: 1, x: 0, y: 0 };
+function applyZoom() {
+  const v = $('#viewer'), zw = $('.zw', v); if (!zw) return;
+  const W = v.clientWidth, H = v.clientHeight, z = S.zoom;
+  z.x = Math.min(0, Math.max(W - W * z.z, z.x)); z.y = Math.min(0, Math.max(H - H * z.z, z.y));
+  zw.style.transform = `translate(${z.x}px, ${z.y}px) scale(${z.z})`;
+  v.classList.toggle('zoomed', z.z > 1.01);
+  const zl = $('.zoomctl .zl', v); if (zl) zl.textContent = Math.round(z.z * 100) + '%';
+  applySplit();
+}
+function setZoom(nz, cx, cy) {
+  const v = $('#viewer'), z = S.zoom;
+  nz = Math.max(1, Math.min(8, nz));
+  if (cx === undefined) { cx = v.clientWidth / 2; cy = v.clientHeight / 2; }
+  z.x = cx - (cx - z.x) * (nz / z.z); z.y = cy - (cy - z.y) * (nz / z.z); z.z = nz;
+  if (nz === 1) { z.x = 0; z.y = 0; }
+  applyZoom();
+}
+$('#viewer').addEventListener('wheel', (e) => {
+  if (!$('.zw', $('#viewer'))) return;
+  e.preventDefault();
+  const r = $('#viewer').getBoundingClientRect();
+  setZoom(S.zoom.z * (e.deltaY < 0 ? 1.25 : 1 / 1.25), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+$('#viewer').addEventListener('dblclick', (e) => {
+  if (!$('.zw', $('#viewer')) || e.target.closest('button')) return;
+  const r = $('#viewer').getBoundingClientRect();
+  S.zoom.z > 1.01 ? setZoom(1) : setZoom(3, e.clientX - r.left, e.clientY - r.top);
+});
+addEventListener('resize', () => applyZoom());
 $('#viewer').addEventListener('pointerdown', (e) => {
   const v = $('#viewer');
-  if (!v.classList.contains('compare') || e.button !== 0 || e.target.closest('button')) return;
+  if (e.target.closest('button')) return;
+  const r0 = v.getBoundingClientRect(), nearHandle = Math.abs(e.clientX - r0.left - (S.split / 100) * r0.width) < 26;
+  if (S.zoom.z > 1.01 && (e.button === 1 || (e.button === 0 && !(v.classList.contains('compare') && nearHandle)))) { // mozgatás
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, ox = S.zoom.x, oy = S.zoom.y;
+    v.setPointerCapture(e.pointerId); v.classList.add('panning');
+    const mv = (ev) => { S.zoom.x = ox + ev.clientX - sx; S.zoom.y = oy + ev.clientY - sy; applyZoom(); };
+    const up = () => { v.removeEventListener('pointermove', mv); v.removeEventListener('pointerup', up); v.removeEventListener('pointercancel', up); v.classList.remove('panning'); };
+    v.addEventListener('pointermove', mv); v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
+    return;
+  }
+  if (!v.classList.contains('compare') || e.button !== 0) return;
   e.preventDefault(); // ne induljon a böngésző saját kép-húzása
   // a képen belüli rész: a csúszka a kép széléig mehet
   const top = $('.top', v);
@@ -353,7 +406,7 @@ function renderResults() {
   const tile = (e) => {
     S.resOrder.push(e.key);
     const on = S.result?.jobId === e.j.id && S.result?.view === e.r.view, sel = S.resSel.has(e.key);
-    return `<div class="res ${on ? 'on' : ''} ${sel ? 'sel' : ''}" data-k="${esc(e.key)}" title="${esc((e.r.label || viewName(e.r.view)) + ' · ' + e.r.w + '×' + e.r.h + ' px · ' + fmtTime(time(e)))}">
+    return `<div class="res ${on ? 'on' : ''} ${sel ? 'sel' : ''}" data-k="${esc(e.key)}" draggable="true" title="${esc((e.r.label || viewName(e.r.view)) + ' · ' + e.r.w + '×' + e.r.h + ' px · ' + fmtTime(time(e)))}">
       <img src="${fileUrl(e.r.file, e.j.finished)}" loading="lazy" draggable="false"><span class="ck">${sel ? '✓' : ''}</span>
       <span class="k ${e.j.kind}">${KIND_SHORT[e.j.kind] || ''}</span><div class="lb">${esc(e.r.label || viewName(e.r.view))}</div></div>`;
   };
@@ -379,10 +432,12 @@ function renderResults() {
   const n = S.resSel.size;
   $('#resSelInfo').innerHTML = n ? `<b>${n} kép kijelölve</b>` : 'Jelölj ki képeket a sarokban lévő ☐-val (vagy Ctrl/Shift + kattintás)';
   $('#resSelNone').hidden = !n; $('#resSelAll').hidden = !list.length;
-  $('#resSave').disabled = !n; $('#resDel').disabled = !n; $('#results').classList.toggle('selecting', n > 0);
+  $('#resSave').disabled = !n; $('#resDel').disabled = !n; $('#resToTray').disabled = !n;
+  $('#resToTray').textContent = n ? `📁 Végleges mappába (${n})` : '📁 Végleges mappába'; $('#results').classList.toggle('selecting', n > 0);
   $('#resSave').textContent = n ? `💾 Mentés (${n})` : '💾 Kijelöltek mentése';
   $('#resDel').textContent = n ? `🗑 Törlés (${n})` : '🗑 Kijelöltek törlése';
   renderResActions();
+  window.Tray?.render();
 }
 function selectedResults() { const m = new Map(resEntries().map((e) => [e.key, e])); return [...S.resSel].map((k) => m.get(k)).filter(Boolean); }
 $$('#resFilter button').forEach((b) => b.onclick = () => { S.resFilter = b.dataset.f; renderResults(); });
@@ -566,6 +621,7 @@ function presDesc(P) {
 }
 function renderSettings() {
   const s = S.settings;
+  window.Profile?.enforce(s);
   const P = presList();
   $('#groups').innerHTML = S.opts.groups.map((g) => `<div class="group"><div class="gtitle">${esc(g.label)}${g.help ? ` <span class="muted small">– ${esc(g.help)}</span>` : ''}${g.multi || g.id === 'presentation' ? ' <span class="muted small">(több is választható)</span>' : ''}</div>
     ${g.id === 'presentation' ? presDesc(P) : ''}
@@ -582,6 +638,7 @@ function renderSettings() {
   });
   const cb = $('#customBg'); if (cb) cb.oninput = () => { s.customBackground = cb.value; saveSettings(); refreshPrompt(); };
   renderSettingsRest();
+  window.Profile?.decorate();
 }
 function pickOption(gid, oid) {
     const s = S.settings;
@@ -624,7 +681,15 @@ function renderSettingsRest() {
   $('#platformNote').innerHTML = `<b>${esc(s.ratio)} · ${outPx}</b> · ${fit(s.ratio).join(' · ')}<br>${esc(pl.note)}`;
   $('#customOut').hidden = s.platform !== 'custom';
   $('#itemOpts').hidden = !S.activeItem;
-  $('#viewsTitle').innerHTML = S.activeItem ? '3D nézetek <span class="muted small">– az elkészült elölnézetből</span>' : 'Nézetek <span class="muted small">– mint egy webshopban</span>';
+  const im = s.itemMode === 'full' ? 'full' : 'simple';
+  $$('#itemMode button').forEach((b) => { b.classList.toggle('on', b.dataset.m === im); b.onclick = () => { s.itemMode = b.dataset.m; saveSettings(); renderSettings(); }; });
+  $('#itemModeNote').innerHTML = im === 'simple'
+    ? 'Minden fotóból <b>pontosan 1 kép</b>: elöl → elöl, hátul → hátul, anyag/címke → anyag, hiba → hiba. 3 fotó = 3 kép.'
+    : 'Az elölnézetből a kiválasztott 3D nézetek is elkészülnek, és az eredeti fotók is bekerülhetnek.';
+  $('#includeOriginals').closest('label').hidden = im === 'simple';
+  const simpleItem = !!S.activeItem && im === 'simple';
+  $('#views').closest('.group').classList.toggle('dim', simpleItem);
+  $('#viewsTitle').innerHTML = simpleItem ? '3D nézetek <span class="muted small">– „Fotónként 1 kép” módban kimaradnak</span>' : S.activeItem ? '3D nézetek <span class="muted small">– az elkészült elölnézetből</span>' : 'Nézetek <span class="muted small">– mint egy webshopban</span>';
   // (az extra bemutatások már a „Bemutatás” kártyáin választhatók)
   $('#fabricRef').checked = !!s.fabricRef; $('#fabricRef').onchange = () => { s.fabricRef = $('#fabricRef').checked; saveSettings(); renderSettings(); };
   $('#includeOriginals').checked = !!s.includeOriginals; $('#includeOriginals').onchange = () => { s.includeOriginals = $('#includeOriginals').checked; saveSettings(); renderSettings(); };
@@ -858,6 +923,7 @@ function renderItems() {
   $$('#itemList .icard').forEach((c) => c.onclick = () => openItem(c.dataset.id));
 }
 $('#newItem').onclick = async () => {
+  if (window.NewItem) { const p = [...S.selected]; S.selected.clear(); renderGridState(); return window.NewItem.open(null, p); }
   try {
     const it = await api('/api/items', { paths: [...S.selected] });
     if (!itemById(it.id)) S.items.push(it);
@@ -874,10 +940,12 @@ function openItem(id, jobId) {
   $('#itemPanel').hidden = false;
   setTab('items');
   renderItems(); renderItem(); renderSettings(); renderResults(); renderViewer(); renderGridState();
+  window.Tray?.render();
 }
 function closeItem(render = true) {
   S.activeItem = null; S.plan = null; $('#itemPanel').hidden = true;
   if (render) { renderItems(); renderSettings(); renderResults(); renderViewer(); updateEta(); }
+  window.Tray?.render();
 }
 $('#itemClose').onclick = () => { closeItem(); setTab('photos'); };
 $('#itemDelete').onclick = async () => {
@@ -908,9 +976,29 @@ function renderItem() {
   const it = itemById(S.activeItem); if (!it) return closeItem();
   if (document.activeElement !== $('#itemName')) $('#itemName').value = it.name;
   const roles = S.opts.roles;
-  $('#itemPhotos').innerHTML = it.photos.map((p, i) => `<div class="ip r-${p.role}" title="${esc(p.path)}">
-      <img src="${thumbUrl(p.path, 240)}" loading="lazy"><button class="rm" data-i="${i}" title="Eltávolítás a ruhadarabból">✕</button>
-      <select data-i="${i}">${roles.map((r) => `<option value="${r.id}" ${r.id === p.role ? 'selected' : ''} title="${esc(r.hint)}">${esc(r.label)}</option>`).join('')}</select></div>`).join('');
+  // szerepek szerint külön oszlopokban: Elölről · Hátulról · Anyag · Hiba (· Kihagy) – húzással is áthelyezhető
+  const COLS = [['front', 'Elölről'], ['back', 'Hátulról'], ['label', 'Anyag / címke'], ['defect', 'Hiba'], ['skip', 'Kihagy']];
+  const ph = (p, i) => `<div class="ip r-${p.role}" title="${esc(p.path)}" draggable="true" data-i="${i}">
+      <img src="${thumbUrl(p.path, 240)}" loading="lazy" draggable="false"><button class="rm" data-i="${i}" title="Eltávolítás a ruhadarabból">✕</button>
+      <select data-i="${i}">${roles.map((r) => `<option value="${r.id}" ${r.id === p.role ? 'selected' : ''} title="${esc(r.hint)}">${esc(r.label)}</option>`).join('')}</select></div>`;
+  $('#itemPhotos').innerHTML = COLS.filter(([r]) => r !== 'skip' || it.photos.some((p) => p.role === 'skip')).map(([r, lab]) => {
+    const list = it.photos.map((p, i) => [p, i]).filter(([p]) => p.role === r);
+    return `<div class="rolecol" data-role="${r}"><div class="rch">${esc(lab)}${r === 'front' && !list.length ? ' <span class="req">kell!</span>' : ''}</div>${list.map(([p, i]) => ph(p, i)).join('') || '<div class="rcempty">húzd ide</div>'}</div>`;
+  }).join('');
+  let dragI = null;
+  $$('#itemPhotos .ip').forEach((el) => el.ondragstart = (e) => { dragI = +el.dataset.i; e.dataTransfer.setData('application/x-kova-role', '1'); });
+  $$('#itemPhotos .rolecol').forEach((col) => {
+    col.ondragover = (e) => { if (dragI === null) return; e.preventDefault(); col.classList.add('over'); };
+    col.ondragleave = () => col.classList.remove('over');
+    col.ondrop = (e) => {
+      col.classList.remove('over'); if (dragI === null) return; e.preventDefault(); e.stopPropagation(); S.internalDrag = false;
+      const i = dragI, role = col.dataset.role; dragI = null;
+      const photos = it.photos.map((x) => ({ ...x })), old = photos[i].role;
+      if (old === role) return;
+      if (role === 'front' || role === 'back') photos.forEach((x, k) => { if (k !== i && x.role === role) x.role = old === 'front' || old === 'back' ? old : 'skip'; }); // csere
+      photos[i].role = role; saveItemPhotos(photos);
+    };
+  });
   $$('#itemPhotos select').forEach((sel) => sel.onchange = () => {
     const photos = it.photos.map((x) => ({ ...x }));
     const role = sel.value, i = +sel.dataset.i;
@@ -951,7 +1039,7 @@ function renderTiles() {
     const r = job?.results.find((x) => x.view === st.id);
     const img = r ? `<img src="${fileUrl(r.file, job.finished || job.started)}" loading="lazy">` : st.src ? `<img src="${thumbUrl(st.src, 240)}" style="opacity:.35">` : '<span>3D</span>';
     const pending = job && !r && (job.status === 'running' || job.status === 'queued');
-    return `<div class="tile ${cur?.id === st.id ? 'on' : ''}" data-id="${st.id}"><div class="im">${img}<span class="no">${i + 1}</span><span class="bd ${st.type === 'plain' ? 'real' : 'ai'}">${st.type === 'plain' ? 'valódi' : 'AI'}</span>${pending ? '<span class="spin" style="position:absolute"></span>' : ''}</div><div class="lb">${esc(st.label)}</div></div>`;
+    return `<div class="tile ${cur?.id === st.id ? 'on' : ''}" data-id="${st.id}" ${r ? `draggable="true" data-job="${job.id}" title="Húzd a „Végleges mappába”"` : ''}><div class="im">${img}<span class="no">${i + 1}</span><span class="bd ${st.type === 'plain' ? 'real' : 'ai'}">${st.type === 'plain' ? 'valódi' : 'AI'}</span>${pending ? '<span class="spin" style="position:absolute"></span>' : ''}</div><div class="lb">${esc(st.label)}</div></div>`;
   }).join('') || '<div class="muted small">Adj hozzá legalább egy „Elöl” fotót.</div>';
   $$('#planTiles .tile').forEach((t) => t.onclick = () => { S.tile = t.dataset.id; renderTiles(); renderViewer(); renderResActions(); });
 }
@@ -967,7 +1055,9 @@ function renderItemActions() {
     ${r ? `<button class="btn save" id="iaSave" title="Ez az egy kép – mentés a választott helyre (Ctrl+S)">💾 Kép mentése</button>` : ''}
     ${job.results.length > 1 ? `<button class="btn save" id="iaSaveAll" title="A képsor összes kész képe egy választott mappába">💾 Összes mentése (${job.results.length})</button>` : ''}
     ${job.kind === 'final' && job.outDir ? `<button class="btn ghost" id="iaOpen">Kész képek mappája</button>` : r ? `<button class="btn ghost" id="iaOpen">Megnyitás mappában</button>` : ''}
+    ${job.kind === 'final' && job.status === 'done' ? `<button class="btn ghost" id="iaListing">📝 Hirdetés + ártipp</button>` : ''}
     <button class="btn ghost" id="iaLoad">Beállítások visszatöltése</button>`;
+  const il = $('#iaListing'); if (il) il.onclick = () => window.Listing?.open(job.itemId, job);
   const sv = $('#iaSave'); if (sv) sv.onclick = () => saveImage(r.file, saveName(r.file, job.itemName));
   const sa = $('#iaSaveAll'); if (sa) sa.onclick = () => saveAll(job.results.map((x) => ({ path: x.file, name: saveName(x.file, job.itemName) })), job.itemName);
   const f = $('#iaFinal'); if (f) f.onclick = () => queueItem('final', job.id);

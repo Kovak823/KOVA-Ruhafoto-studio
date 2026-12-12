@@ -24,10 +24,28 @@
 <main class="layout">
   <!-- ===== Bal: képek ===== -->
   <aside class="panel left">
+    <div class="profrow">
+      <select id="profile" title="Vinted: a Vinted szabályai és alapbeállításai érvényesek · Általános: minden szabadon állítható">
+        <option value="vinted">🛍 Vinted mód</option>
+        <option value="general">🌐 Általános mód</option>
+      </select>
+      <div class="menuwrap"><button class="btn ghost" id="menuBtn" title="Menü">☰ Menü</button>
+        <div class="menu" id="menu" hidden>
+          <button data-a="crop">✂ Egyéni képvágás<small>kép feltöltése, vágás, forgatás, egyenesítés</small></button>
+          <button data-a="newitem">👕 Új ruhadarab<small>elöl / hátul / anyag / hiba külön helyen</small></button>
+          <button data-a="rec">⭐ Vinted ajánlott beállítás<small>ehhez a képhez igazítva</small></button>
+          <button data-a="why">💬 Miért ez az ajánlott?<small>a segítő elmagyarázza</small></button>
+          <button data-a="out">📁 Kész képek mappája</button>
+          <button data-a="models">🧩 Modellek</button>
+          <button data-a="help">❓ Segítő</button>
+        </div>
+      </div>
+    </div>
+    <div class="muted small pnote2" id="profileNote"></div>
     <label class="newdrop" id="newDrop" title="Egy ruha 3–5 fotója egyszerre">
       <input id="newDropInput" type="file" accept="image/*,.heic,.heif" multiple hidden>
       <span class="nd-ic">👕</span>
-      <span><b>Új ruhadarab</b><br><small>Húzd ide egy ruha <b>3–5 fotóját</b> egyszerre, vagy kattints és jelöld ki őket (Ctrl+kattintás).<br>Sorrend: elöl, hátul, címke, hibák</small></span>
+      <span><b>Új ruhadarab</b><br><small>Kattints, és tedd a fotókat a helyükre: <b>Elölről · Hátulról · Anyag · Hiba</b>. Ide is húzhatod őket egyszerre – utána ellenőrizheted, melyik hova került.</small></span>
     </label>
     <div class="tabs" id="leftTabs"><button data-t="photos" class="on">Fotók</button><button data-t="items">Ruhadarabok <span id="itemCount"></span></button></div>
     <div id="tabPhotos" class="tabpane">
@@ -98,10 +116,23 @@
         <button class="link" id="resSelAll">Mind kijelölése</button>
         <button class="link" id="resSelNone" hidden>Kijelölés megszüntetése</button>
         <span class="spacer"></span>
+        <button class="btn tray" id="resToTray" disabled title="A kijelölt képek a lenti „Végleges mappába” kerülnek (húzással is megy)">📁 Végleges mappába</button>
         <button class="btn save" id="resSave" disabled>💾 Kijelöltek mentése</button>
         <button class="btn danger" id="resDel" disabled>🗑 Kijelöltek törlése</button>
       </div>
       <div id="results" class="results"></div>
+    </section>
+    <section id="finalTray" class="tray">
+      <div class="tray-head">
+        <b>📁 Végleges mappa</b>
+        <select id="trayItem" title="Melyik ruhadarabhoz tartoznak a képek"></select>
+        <span id="trayInfo" class="muted small"></span>
+        <span class="spacer"></span>
+        <button class="btn ghost" id="trayListing" title="Hirdetés sablon: cím, leírás, márka, méret, állapot + ártipp">📝 Hirdetés</button>
+        <button class="btn ghost" id="trayOpen" hidden>Kész mappa</button>
+        <button class="btn primary" id="trayFinal" disabled>Végleges generálás</button>
+      </div>
+      <div id="trayList" class="tray-list"></div>
     </section>
     <div class="queue-head">
       <b>Feladatsor</b>
@@ -113,7 +144,7 @@
 
   <!-- ===== Jobb: beállítások ===== -->
   <aside class="panel right">
-    <div class="ptitle">Beállítások</div>
+    <div class="ptitle">Beállítások <button class="btn rec" id="recBtn" title="A Vinted ajánlott beállítás, ehhez a képhez igazítva (a 💬 Segítő elmondja, miért)">⭐ Vinted ajánlott</button></div>
     <div class="preview-wrap">
       <div id="preview" class="preview"></div>
       <div>
@@ -125,6 +156,10 @@
 
     <div class="group" id="itemOpts" hidden>
       <div class="gtitle">Ruhadarab képsor</div>
+      <div class="seg" id="itemMode">
+        <button data-m="simple">Fotónként 1 kép</button><button data-m="full">Bővített (+ 3D nézetek, eredeti fotók)</button>
+      </div>
+      <div class="muted small" id="itemModeNote"></div>
       <label class="radio"><input type="checkbox" id="fabricRef"> Anyagminta a címke/anyag fotóról <span class="muted">(csak mintás/kötött anyagnál ajánlott – a közeli fotó gyűrődéseit is átveheti, lassabb)</span></label>
       <label class="radio"><input type="checkbox" id="includeOriginals"> Az eredeti (AI nélkül javított) elöl- és hátulfotó is kerüljön a képsorba <span class="muted">(Vinted: legyen valódi fotó is)</span></label>
     </div>
@@ -212,6 +247,11 @@
 
 <script src="/illus.js"></script>
 <script src="/app.js"></script>
+<script src="/tray.js"></script>
+<script src="/profile.js"></script>
+<script src="/newitem.js"></script>
+<script src="/crop.js"></script>
+<script src="/listing.js"></script>
 <script src="/lightbox.js"></script>
 <script src="/alerts.js"></script>
 <script src="/helper.js"></script>

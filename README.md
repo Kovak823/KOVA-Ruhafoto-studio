@@ -36,11 +36,18 @@
 
 ## Mit tud?
 
-- **Egy ruha = 3–5 fotó.** Húzd rá a ruha fotóit az „Új ruhadarab” mezőre: elöl, hátul, címke, és ha van, a hibák. Az alkalmazás szerepet ad minden fotónak, és képsort tervez belőlük.
+- **Két mód (bal fent):** **🛍 Vinted** – a Vinted szabályai és alapbeállításai érvényesek (4:5, 1600×2000 px, fotónként 1 kép, fix nézet); **🌐 Általános** – minden szabadon állítható (képarány, méret, ¾ / oldal / hátulnézet).
+- **Egy ruha = 3–5 fotó, mindegyik a saját helyén.** Az „Új ruhadarab” ablakban külön hely van az **Elölről**, **Hátulról**, **Anyag / címke** és **Hiba** fotónak (húzással cserélhetők), így a program biztosan tudja, melyikből melyik nézet készül.
+- **⭐ Vinted ajánlott beállítás:** egy gombbal; a kiválasztott fotót is megméri (ruha fényessége, háttér, kontraszt, felbontás), és ahhoz igazít. A 💬 Segítő elmondja, miért ez az ajánlott.
+- **✂ Egyéni képvágás (Menü):** képszerkesztő: szabad vagy fix arányú vágás, platform-sablonok (Vinted, Instagram, Facebook, Story), pontos pixelméret, 90°-os forgatás, tükrözés, egyenesítés automatikus kitöltéssel, harmadolós / aranymetszés / sűrű rács, nagyítás, fényerő–kontraszt–telítettség, visszavonás. A kész kép új fájlként mentődik; Általános módban választott nézetben rögtön generálhatsz is belőle.
+- **Nagyítás a középső képen:** görgővel, dupla kattintással vagy a +/− gombokkal, húzással mozgatható; összehasonlításnál az eredeti és az eredmény együtt nagyít.
+- **Fotónként 1 kép** (alap): 3 fotóból pontosan 3 kép lesz: elölnézet, hátulnézet, anyag. A „Bővített” mód 3D nézeteket és eredeti fotókat is hozzáad.
+- **📁 Végleges mappa:** az eredmények közül húzd (vagy küldd gombbal) a legjobb képeket egy ruhadarab végleges mappájába. A végleges képsor csak ezekből készül, felskálázással, újragenerálás nélkül.
+- **📝 Hirdetés + ártipp:** a végleges képsor után cím, leírás, Instagram/Facebook caption és hashtagek készülnek a márka, a méret és az állapot alapján. Mellé egy **ártipp** jön, amely vinted.hu hirdetési árakból és a Vinted árazási ajánlásából számol. Ez becslés, nem garancia. Az eredmény `hirdetes.txt`-be menthető a képek mellé.
 - **AI-szerkesztés:**
   - vasalás;
-  - háttércsere (fehér stúdió, fa, vászon, márvány, szoba vagy saját);
-  - bemutatás: kiterítve, vállfán, láthatatlan babán, próbababán, női vagy férfi modellen (arc nélkül);
+  - háttércsere: fehér stúdió, szürke, fa, vászon, márvány, szoba, ablak mellett, ágyon, téglafal, beton, pasztell papír, gardrób, butik, park, városi utca, vagy saját leírás;
+  - bemutatás: kiterítve, vállfán, láthatatlan babán (női vagy férfi alkat), próbababán, női vagy férfi modellen (arc nélkül, valósághű bőr – 8 lépéses generálással);
   - térhatás és fizika;
   - fény;
   - tisztítás (szösz, árcédula).
@@ -238,6 +245,11 @@ app/
 │  └─ sysinfo.ts       CPU / RAM / GPU / lemez figyelése (nvidia-smi)
 ├─ public/             a felület (HTML/CSS/JS, keretrendszer nélkül)
 │  ├─ app.js, app.css  fő felület
+│  ├─ tray.js          „Végleges mappa” (húzd-és-ejtsd válogatás)
+│  ├─ profile.js       Vinted / Általános mód, menü, ajánlott beállítás képelemzéssel
+│  ├─ newitem.js       új ruhadarab: elöl / hátul / anyag / hiba külön helyen
+│  ├─ crop.js          egyéni képvágás (képszerkesztő)
+│  ├─ listing.js       hirdetés-sablon és ártipp
 │  ├─ helper.js        offline segítő chatbot
 │  ├─ alerts.js        terhelés-figyelő
 │  ├─ lightbox.js      példaképek nagyítása

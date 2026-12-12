@@ -8,8 +8,8 @@ import { comfy } from './comfy.ts';
 import { config, DATA_DIR, EXAMPLES_DIR, TEST_DIR, WORK_DIR } from './config.ts';
 import { cachedJpeg, imageSize, runPy, toJpeg } from './images.ts';
 import { allModelsOk, ggufNodeOk } from './models.ts';
-import { items, type Item } from './items.ts';
-import { buildPrompt, finalSizeFor, GROUPS, sizeFor, viewPrompt, VIEWS, type Settings } from './options.ts';
+import { items, type Item, type Pick } from './items.ts';
+import { buildPrompt, finalSizeFor, GROUPS, isModelPres, sizeFor, viewPrompt, VIEWS, type Settings } from './options.ts';
 import { LABELS, editWorkflow, upscaleWorkflow } from './workflow.ts';
 
 export type JobKind = 'test' | 'final' | 'example';
@@ -21,11 +21,11 @@ export interface Job {
   progress: number; phase: string; results: JobResult[]; error?: string;
   created: number; started?: number; finished?: number;
   fromJob?: string; exampleKey?: string; size?: { w: number; h: number }; outSize?: { w: number; h: number };
-  itemId?: string; itemName?: string; steps?: ItemStep[]; outDir?: string;
+  itemId?: string; itemName?: string; steps?: ItemStep[]; outDir?: string; picked?: boolean;
   weight?: number; // AI-lépések száma (időbecsléshez)
   timing?: Record<string, number>; // fázisonként mért másodpercek
 }
-export interface ItemStep { id: string; label: string; type: 'edit' | 'back' | 'angle' | 'plain'; src?: string; pres?: string; view?: string }
+export interface ItemStep { id: string; label: string; type: 'edit' | 'back' | 'angle' | 'plain' | 'pick'; src?: string; pres?: string; view?: string; file?: string; w?: number; h?: number }
 
 const JOBS_FILE = path.join(DATA_DIR, 'jobs.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
@@ -147,7 +147,7 @@ async function pump() {
     await (job.itemId ? runItemJob(job, flag) : runJob(job, flag));
     job.status = 'done'; job.progress = 1; job.phase = 'Kész';
     const secs = (Date.now() - job.started) / 1000 / Math.max(1, job.weight ?? job.views.length);
-    if (!(job.itemId && job.fromJob)) addStat(statKey(job), secs);
+    if (!(job.itemId && (job.fromJob || job.picked))) addStat(statKey(job), secs);
   } catch (e) {
     job.status = flag.canceled ? 'canceled' : 'error';
     job.error = flag.canceled ? undefined : (e as Error).message;
@@ -240,7 +240,7 @@ async function runJob(job: Job, flag: { canceled: boolean }) {
       image: isFront ? srcName : baseName,
       prompt: isFront ? job.prompt : viewPrompt(view),
       width: size.w, height: size.h,
-      steps: detail ? 8 : 4,
+      steps: detail || (isFront && isModelPres(job.settings.presentation)) ? 8 : 4,
       seed: job.seed + i,
       angles: !isFront,
       upscaleTo,
@@ -317,6 +317,11 @@ export function planItem(item: Item, s: Settings): ItemStep[] {
   const steps: ItemStep[] = [{ id: 'elol', label: 'Elölről', type: 'edit', src: front }];
   for (const p of s.extraPresentations || []) if (p !== s.presentation) steps.push({ id: `elol_${p}`, label: `Elölről – ${presLabel(p)}`, type: 'edit', src: front, pres: p });
   if (back) steps.push({ id: 'hatul', label: 'Hátulról', type: 'back', src: back });
+  if (s.itemMode !== 'full') { // fotónként 1 kép: elöl, hátul, anyag/címke, hibák – nézetek és eredeti fotók nélkül
+    by('label').forEach((p, i, a) => steps.push({ id: a.length > 1 ? `anyag${i + 1}` : 'anyag', label: 'Anyag / címke', type: 'plain', src: p }));
+    by('defect').forEach((p, i) => steps.push({ id: `hiba${i + 1}`, label: `Hiba ${i + 1}`, type: 'plain', src: p }));
+    return steps;
+  }
   for (const v of s.views || []) {
     if (v === 'front' || (v === 'back' && back)) continue; // valódi hátoldal van → nem találunk ki
     const vv = VIEWS.find((x) => x.id === v);
@@ -356,6 +361,29 @@ function createItemJob(kind: 'test' | 'final', item: Item, settings: Settings, s
   return job;
 }
 
+/** Végleges a „Végleges mappába” húzott képekből: az AI-képek pontos felskálázása, a valódi fotók javítása. */
+export function createPickJob(item: Item, picks: Pick[], settings: Settings): Job {
+  if (!picks.length) throw new Error('A végleges mappa üres – húzz bele képeket az eredmények közül');
+  const used = new Set<string>();
+  const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'kep';
+  const steps: ItemStep[] = picks.map((p) => {
+    let id = slug(p.label); for (let k = 2; used.has(id); k++) id = `${slug(p.label)}_${k}`;
+    used.add(id);
+    return p.ai ? { id, label: p.label, type: 'pick', file: p.file, src: p.src, w: p.w, h: p.h } : { id, label: p.label, type: 'plain', src: p.src || p.file };
+  });
+  const job: Job = {
+    id: Date.now().toString(36) + crypto.randomBytes(3).toString('hex'),
+    kind: 'final', source: picks.find((p) => p.src)?.src ?? item.photos[0]?.path ?? picks[0].file, sourceName: item.name,
+    itemId: item.id, itemName: item.name, steps,
+    settings: { ...settings, finalMode: 'upscale' }, views: steps.map((s) => s.id),
+    seed: 0, prompt: '', status: 'queued', progress: 0, phase: 'Sorban áll', results: [], created: Date.now(), weight: 0, picked: true,
+  };
+  jobs.push(job);
+  changed(true);
+  pump();
+  return job;
+}
+
 function uniqueDir(p: string) {
   if (!fs.existsSync(p) || !fs.readdirSync(p).length) return p;
   for (let i = 2; ; i++) if (!fs.existsSync(`${p}_${i}`)) return `${p}_${i}`;
@@ -373,6 +401,39 @@ async function runItemJob(job: Job, flag: { canceled: boolean }) {
     ? path.join(job.outDir!, `${String(i + 1).padStart(2, '0')}_${st.id}.jpg`)
     : path.join(TEST_DIR, `${job.id}_${String(i + 1).padStart(2, '0')}_${st.id}.jpg`);
   const needsAi = steps.some((st) => st.type !== 'plain');
+
+  // ---- végleges a „Végleges mappába” húzott képekből ----
+  if (job.picked) {
+    const big = (st: ItemStep) => { const to = finalSizeFor({ w: st.w || 1024, h: st.h || 1280 }, s.finalSize, s.ratio); return (st.w || 0) >= to.w * 0.95 && (st.h || 0) >= to.h * 0.95; };
+    if (steps.some((st) => st.type === 'pick' && !big(st))) await ensureComfy(job, flag);
+    for (const [i, st] of steps.entries()) {
+      if (flag.canceled) throw new Error('Megszakítva');
+      const dst = outFile(i, st);
+      await fsp.mkdir(path.dirname(dst), { recursive: true });
+      if (st.type === 'pick') {
+        if (!st.file || !fs.existsSync(st.file)) throw new Error(`A kép már nem található: ${st.label}`);
+        const to = finalSizeFor({ w: st.w || 1024, h: st.h || 1280 }, s.finalSize, s.ratio);
+        if ((st.w || 0) >= to.w * 0.95 && (st.h || 0) >= to.h * 0.95) { // már végleges méretű kép: nincs mit felskálázni
+          await fsp.copyFile(st.file, dst);
+          job.results.push({ view: st.id, label: st.label, file: dst, w: st.w!, h: st.h!, ai: true, src: st.src });
+          changed(true); continue;
+        }
+        setP(i, 0.1, `${st.label}: felskálázás`);
+        const name = await comfy.upload(st.file, `up_${job.id}_${st.id}.jpg`);
+        const outs = await comfy.run(upscaleWorkflow(name, to), () => {}, flag);
+        await saveTo(outs['23'], dst, 95);
+        job.results.push({ view: st.id, label: st.label, file: dst, w: to.w, h: to.h, ai: true, src: st.src });
+      } else {
+        const d = await imageSize(st.src!);
+        const to = finalSizeFor({ w: d.w, h: d.h }, s.finalSize, s.ratio);
+        setP(i, 0.3, `${st.label}: javítás (AI nélkül)`);
+        await runPy(['enhance', st.src!, dst, String(to.w), String(to.h), '95']);
+        job.results.push({ view: st.id, label: st.label, file: dst, w: to.w, h: to.h, ai: false, src: st.src });
+      }
+      changed(true);
+    }
+    return;
+  }
 
   // ---- végleges a tesztből: az AI-képek pontos felskálázása, a valódi fotók újra, teljes méretben ----
   if (job.fromJob) {
@@ -444,7 +505,7 @@ async function runItemJob(job: Job, flag: { canceled: boolean }) {
       if (!frontBase) throw new Error('A 3D nézetekhez előbb az elölnézet kell');
       image = frontBase; prompt = viewPrompt(st.view!); angles = true;
     }
-    const wf = editWorkflow({ image, prompt, refs, angles, width: size.w, height: size.h, steps: detail ? 8 : 4, seed: st.type === 'back' ? job.seed : job.seed + i, upscaleTo });
+    const wf = editWorkflow({ image, prompt, refs, angles, width: size.w, height: size.h, steps: detail || (st.type !== 'angle' && isModelPres(st.pres ?? s.presentation)) ? 8 : 4, seed: st.type === 'back' ? job.seed : job.seed + i, upscaleTo });
     const outs = await comfy.run(wf, (e) => {
       track(e);
       if (e.kind === 'executing' && e.node) setP(i, e.node === '15' ? 0.12 : e.node === '16' ? 0.86 : e.node === '21' ? 0.9 : 0.04, `${st.label}: ${LABELS[e.node] ?? 'feldolgozás'}`);

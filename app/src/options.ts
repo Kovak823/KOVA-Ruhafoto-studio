@@ -13,10 +13,11 @@ export const GROUPS: Group[] = [
       { id: 'keep', label: 'Ahogy a fotón', hint: 'megtartja az elrendezést', prompt: 'Keep the garment in the same position and arrangement as in the photo.' },
       { id: 'flatlay', label: 'Kiterítve felülről', hint: 'rendezett flat lay', prompt: 'Show the garment as a neat, symmetrical flat lay photographed from directly above, laid out perfectly straight with sleeves and legs arranged neatly.' },
       { id: 'hanger', label: 'Vállfán', hint: 'fa vállfán lógva', prompt: 'Show the garment hanging naturally on a simple light wooden clothes hanger, photographed straight from the front.' },
-      { id: 'ghost', label: 'Láthatatlan baba', hint: '3D forma, test nélkül', prompt: 'Transform the garment into a ghost mannequin (invisible mannequin) product photo, photographed straight from the front: it no longer lies flat, but stands upright with the rounded three-dimensional shape it has when worn, as if worn by an invisible body. No mannequin, body or any other clothing is visible – only this single garment. For tops the inside of the neckline is visible; for trousers and skirts the inside of the waistband is visible.' },
+      { id: 'ghost', label: 'Láthatatlan baba – női', hint: '3D forma, női alkat', prompt: 'Transform the garment into a ghost mannequin (invisible mannequin) product photo, photographed straight from the front: it no longer lies flat, but stands upright with the rounded three-dimensional shape it has when worn, as if worn by an invisible body. No mannequin, body or any other clothing is visible – only this single garment. For tops the inside of the neckline is visible; for trousers and skirts the inside of the waistband is visible. The invisible body has a female silhouette: narrower shoulders, a defined waist and a feminine fit.' },
+      { id: 'ghost_m', label: 'Láthatatlan baba – férfi', hint: '3D forma, férfi alkat', prompt: 'Transform the garment into a ghost mannequin (invisible mannequin) product photo, photographed straight from the front: it no longer lies flat, but stands upright with the rounded three-dimensional shape it has when worn, as if worn by an invisible body. No mannequin, body or any other clothing is visible – only this single garment. For tops the inside of the neckline is visible; for trousers and skirts the inside of the waistband is visible. The invisible body has a male silhouette: broader, squarer shoulders, a straight torso without a defined waist and a masculine fit.' },
       { id: 'mannequin', label: 'Próbababán', hint: 'fehér próbababa', prompt: 'Show the garment worn by a plain matte white mannequin, photographed straight from the front and framed so that the garment fills most of the photo: for tops and dresses a torso dress form on a stand, for trousers and skirts a lower-body mannequin with legs. Only this garment is featured.' },
-      { id: 'model_f', label: 'Női modellen', hint: 'arc nélkül, nyaktól', prompt: 'Show the garment worn by a slim female model standing in a relaxed natural pose, cropped at the chin so the head and face are completely outside the frame (only the body from the neck down is visible), with neutral plain clothing for the other parts of the outfit.' },
-      { id: 'model_m', label: 'Férfi modellen', hint: 'arc nélkül, nyaktól', prompt: 'Show the garment worn by an athletic male model standing in a relaxed natural pose, cropped at the chin so the head and face are completely outside the frame (only the body from the neck down is visible), with neutral plain clothing for the other parts of the outfit.' },
+      { id: 'model_f', label: 'Női modellen', hint: 'valósághű, nyaktól', prompt: 'Show the garment worn by a real woman with a natural, healthy figure, standing in a relaxed natural pose with her arms loosely at her sides, cropped at the chin so the head and face are completely outside the frame (only the body from the neck down is visible), with neutral plain clothing for the other parts of the outfit. Authentic e-commerce fashion photo, as if shot by a professional photographer on a full-frame camera with a 50mm lens in soft natural daylight: real human skin with natural texture, visible pores and subtle skin tone variation, natural hands with realistic fingers and nails, true-to-life colors and natural fabric drape with real folds where the body bends. It must not look like a 3D render, a doll or a CGI avatar, and the skin must not look airbrushed, waxy or glossy. The head and face stay completely outside the frame.' },
+      { id: 'model_m', label: 'Férfi modellen', hint: 'valósághű, nyaktól', prompt: 'Show the garment worn by a real man with a natural, fit build, standing in a relaxed natural pose with his arms loosely at his sides, cropped at the chin so the head and face are completely outside the frame (only the body from the neck down is visible), with neutral plain clothing for the other parts of the outfit. Authentic e-commerce fashion photo, as if shot by a professional photographer on a full-frame camera with a 50mm lens in soft natural daylight: real human skin with natural texture, visible pores and subtle skin tone variation, natural hands with realistic fingers and nails, true-to-life colors and natural fabric drape with real folds where the body bends. It must not look like a 3D render, a doll or a CGI avatar, and the skin must not look airbrushed, waxy or glossy. The head and face stay completely outside the frame.' },
     ],
   },
   {
@@ -30,6 +31,15 @@ export const GROUPS: Group[] = [
       { id: 'linen', label: 'Bézs vászon', hint: 'meleg, textil', prompt: 'Replace the background with a smooth warm beige linen fabric surface.' },
       { id: 'marble', label: 'Fehér márvány', hint: 'finom erezet', prompt: 'Replace the background with a polished white marble surface with subtle grey veins.' },
       { id: 'room', label: 'Világos szoba', hint: 'fehér fal, növény', prompt: 'Replace the background with a bright minimalist room: a plain off-white wall, soft daylight from a window and a small green plant at the edge, slightly out of focus.' },
+      { id: 'window', label: 'Ablak mellett', hint: 'nappali fény, függöny', prompt: 'Replace the background with a bright, realistic interior next to a large window with sheer white curtains; soft natural daylight falls on the garment, the background is gently out of focus.' },
+      { id: 'bed', label: 'Ágyon', hint: 'fehér ágynemű', prompt: 'Place the garment on a neatly made bed with crisp, smooth white cotton bedding, photographed in soft natural window light, realistic and homely.' },
+      { id: 'brick', label: 'Fehér téglafal', hint: 'loft, festett tégla', prompt: 'Replace the background with a realistic white painted brick wall with subtle texture and soft natural light.' },
+      { id: 'concrete', label: 'Beton', hint: 'minimal, szürke', prompt: 'Replace the background with a realistic light grey polished concrete wall in a minimalist loft, soft even daylight.' },
+      { id: 'pastel', label: 'Pasztell papír', hint: 'bézs/púder fotóháttér', prompt: 'Replace the background with a seamless soft pastel beige paper studio backdrop with a gentle natural shadow, like a professional product photo.' },
+      { id: 'wardrobe', label: 'Gardrób', hint: 'polcok, elmosva', prompt: 'Replace the background with a bright, tidy walk-in wardrobe with white shelves and a few folded clothes, softly blurred (shallow depth of field), realistic.' },
+      { id: 'boutique', label: 'Butik', hint: 'ruhabolt, elmosva', prompt: 'Replace the background with a bright, minimalist clothing boutique interior with a softly blurred clothing rail and warm lighting, realistic shallow depth of field.' },
+      { id: 'park', label: 'Park', hint: 'kültér, zöld, elmosva', prompt: 'Replace the background with a realistic sunny park with soft, out-of-focus green trees and grass (shallow depth of field), natural daylight.' },
+      { id: 'street', label: 'Városi utca', hint: 'kültér, elmosva', prompt: 'Replace the background with a realistic European city street in soft daylight, strongly out of focus (shallow depth of field), neutral colors.' },
       { id: 'custom', label: 'Saját', hint: 'leírod szövegben', prompt: '' },
     ],
   },
@@ -110,13 +120,34 @@ export interface Settings {
   finalMode: 'regen' | 'detail' | 'upscale'; seed?: number | null;
   // ruhadarab mód
   extraPresentations: string[]; fabricRef: boolean; includeOriginals: boolean;
+  itemMode?: 'simple' | 'full'; // simple: fotónként 1 kép (elöl → elöl, hátul → hátul, anyag → anyag, hiba → hiba)
+  profile?: 'vinted' | 'general'; // vinted: a Vinted szabályai és alapbeállításai kötelezők
 }
+
+/** Modellen bemutatásnál 8 lépés kell: a 4 lépéses gyorsító „műanyag” bőrt ad. */
+export const isModelPres = (p?: string) => p === 'model_f' || p === 'model_m';
+
+/** Vinted mód: fix kimenet (4:5, 1600×2000), fotónként 1 kép, egyedi képnél csak elölnézet. */
+export function applyProfile(s: Settings): Settings {
+  if (s.profile !== 'general') {
+    s.profile = 'vinted';
+    s.platform = 'vinted'; s.ratio = '4:5'; s.finalSize = 2000;
+    s.itemMode = 'simple'; s.views = ['front'];
+  }
+  return s;
+}
+
+/** A Vinted ajánlott alapbeállítás (a felület és a segítő is ezt használja). */
+export const VINTED_RECOMMENDED: Partial<Settings> = {
+  presentation: 'ghost', background: 'white', ironing: 'full', depth: 'natural', light: 'natural', cleanup: ['lint'],
+  platform: 'vinted', ratio: '4:5', finalSize: 2000, itemMode: 'simple', views: ['front'], extraPresentations: [], finalMode: 'regen',
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   presentation: 'ghost', background: 'white', ironing: 'full', depth: 'natural', light: 'natural', cleanup: ['lint'],
   customBackground: '', extra: '', promptOverride: '',
   views: ['front'], ratio: '4:5', finalSize: 2000, platform: 'vinted', finalMode: 'regen', seed: null,
-  extraPresentations: [], fabricRef: false, includeOriginals: true,
+  extraPresentations: [], fabricRef: false, includeOriginals: true, itemMode: 'simple', profile: 'vinted',
 };
 
 function opt(group: string, id: string): Option | undefined {
